@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('color-scheme') ?? 'light dark';
+    } catch {}
+  </script>
+  <title>사용 설명서 | AI Style Studio</title>
+  <meta name="description" content="AI Style Studio 설치, API 키 설정, 13종 세션 사용법, 지원 이미지/분석 모델 비교, 픽셀 정규화, 타일맵 유니티 내보내기, AI 에이전트 MCP 연동 완벽 가이드.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="page-guide">
+  <a href="#main-content" class="skip-link visually-hidden">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-logo" href="index.html">
+        <img src="assets/icon.png" alt="" width="32" height="32" class="logo-mark">
+        <span class="logo-text">AI Style Studio</span>
+        <span class="version-pill">v1.4.0</span>
+      </a>
+
+      <nav class="site-nav" aria-label="주요 메뉴">
+        <button
+          class="menu-button"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+          </svg>
+          <span>메뉴</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="index.html">소개</a></li>
+          <li><a href="index.html#features">핵심 기능</a></li>
+          <li><a href="index.html#sessions">13종 세션</a></li>
+          <li><a href="guide.html" aria-current="page">사용 설명서</a></li>
+          <li class="nav-actions">
+            <a class="nav-cta" href="https://github.com/zzamjak-cloud/AI_Style_Studio/releases" target="_blank" rel="noopener noreferrer">
+              다운로드
+            </a>
+            <button type="button" class="theme-toggle" id="theme-toggle">
+              <span class="theme-option theme-to-dark">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+                <span class="visually-hidden">다크 테마로 전환</span>
+              </span>
+              <span class="theme-option theme-to-light">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                </svg>
+                <span class="visually-hidden">라이트 테마로 전환</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container guide-layout">
+    <!-- 좌측 고정 목차 (Scrollspy) -->
+    <aside class="guide-sidebar">
+      <nav class="toc-nav" aria-label="사용 설명서 목차">
+        <p class="toc-title">사용 설명서 목차</p>
+        <ul class="toc-list">
+          <li><a href="#install">1. 설치 및 API 키 설정</a></li>
+          <li><a href="#workspace">2. 폴더 · 세션 관리</a></li>
+          <li><a href="#analysis">3. 참조 이미지 분석</a></li>
+          <li><a href="#sessions-guide">4. 13종 세션 타입별 가이드</a></li>
+          <li><a href="#sketch-annotation-guide">5. 구도 스케치 &amp; 부분 편집</a></li>
+          <li><a href="#models-guide">6. 이미지 모델 &amp; 생성 설정</a></li>
+          <li><a href="#pixelart-guide">7. 픽셀아트 &amp; 픽셀 정규화</a></li>
+          <li><a href="#tilemap-guide">8. 타일맵 &amp; 유니티 임포트</a></li>
+          <li><a href="#mcp-guide">9. AI 에이전트 연동 (MCP)</a></li>
+          <li><a href="#faq">10. 단축키 &amp; 자주 묻는 질문</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <!-- 우측 본문 -->
+    <main class="guide-content">
+      <header class="guide-hero">
+        <p class="section-kicker">USER MANUAL · v1.4.0</p>
+        <h1 id="main-content" tabindex="-1">AI Style Studio 사용 설명서</h1>
+        <p class="guide-lead">
+          설치부터 다중 API 키 라우팅, 13종 세션별 실전 팁, 절차적 타일맵 제작, AI 에이전트(MCP) 대량 배치 생성까지 모든 기능을 한곳에 정리했습니다.
+        </p>
+        <nav class="mobile-toc" aria-label="모바일 목차 바로가기">
+          <details>
+            <summary>목차 펼치기</summary>
+            <ul>
+              <li><a href="#install">1. 설치 및 API 키 설정</a></li>
+              <li><a href="#workspace">2. 폴더 · 세션 관리</a></li>
+              <li><a href="#analysis">3. 참조 이미지 분석</a></li>
+              <li><a href="#sessions-guide">4. 13종 세션 타입별 가이드</a></li>
+              <li><a href="#sketch-annotation-guide">5. 구도 스케치 &amp; 부분 편집</a></li>
+              <li><a href="#models-guide">6. 이미지 모델 &amp; 생성 설정</a></li>
+              <li><a href="#pixelart-guide">7. 픽셀아트 &amp; 픽셀 정규화</a></li>
+              <li><a href="#tilemap-guide">8. 타일맵 &amp; 유니티 임포트</a></li>
+              <li><a href="#mcp-guide">9. AI 에이전트 연동 (MCP)</a></li>
+              <li><a href="#faq">10. 단축키 &amp; 자주 묻는 질문</a></li>
+            </ul>
+          </details>
+        </nav>
+      </header>
+
+      <!-- 1. 설치 및 API 키 설정 -->
+      <section id="install" class="doc-section" tabindex="-1">
+        <h2>1. 설치 및 API 키 설정</h2>
+
+        <h3>앱 설치 및 인앱 자동 업데이트</h3>
+        <ol class="doc-steps">
+          <li><a href="https://github.com/zzamjak-cloud/AI_Style_Studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> 페이지에서 운영체제에 맞는 설치 파일(Windows <code>.msi</code>/<code>.exe</code> 또는 macOS Universal <code>.dmg</code>)을 내려받아 설치합니다.</li>
+          <li>앱을 처음 실행하면 별도의 로그인 화면 없이 바로 워크스페이스가 열리며, API 키가 비어 있으면 <strong>설정</strong> 모달이 자동으로 표시됩니다.</li>
+          <li>새 버전이 출시되면 앱 내부에서 자동으로 업데이트 알림이 표시되며, 클릭 한 번으로 다운로드 및 재시작을 완료할 수 있습니다.</li>
+        </ol>
+
+        <h3>API 키 설정 (1개 이상 입력)</h3>
+        <p>
+          <strong>사이드바 헤더 → 설정</strong>에서 아래 4개 제공사 중 <strong>하나 이상</strong>의 API 키를 입력해 저장하면 바로 사용할 수 있습니다.
+          처음 시작한다면 키 하나로 Gemini·OpenAI·Claude 모델을 모두 호출할 수 있는 <strong>OpenRouter API Key</strong>를 권장합니다.
+        </p>
+
+        <div tabindex="0" role="region" aria-labelledby="table-keys-caption" class="table-wrapper">
+          <table>
+            <caption id="table-keys-caption">지원 API 키 및 역할 요약</caption>
+            <thead>
+              <tr>
+                <th scope="col">제공사</th>
+                <th scope="col">키 형식</th>
+                <th scope="col">지원 역할</th>
+                <th scope="col">발급 페이지</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">OpenRouter (추천)</th>
+                <td><code>sk-or-…</code></td>
+                <td>통합 키 하나로 모든 이미지 생성·분석·번역 모델 사용</td>
+                <td><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter Keys</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Google Gemini</th>
+                <td><code>AIza…</code></td>
+                <td>나노바나나 이미지 생성 · Gemini 비전 분석 · 한↔영 번역 직접 호출</td>
+                <td><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a></td>
+              </tr>
+              <tr>
+                <th scope="row">OpenAI</th>
+                <td><code>sk-…</code></td>
+                <td>덕테이프(GPT Image) 이미지 생성 직접 호출 · 텍스트 대체</td>
+                <td><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI Platform</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Anthropic (Claude)</th>
+                <td><code>sk-ant-…</code></td>
+                <td>Claude Opus/Sonnet 5.5 참조 이미지 분석 · 텍스트 대체 (이미지 생성 미지원)</td>
+                <td><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-info">
+          <strong>다중 키 자동 라우팅 규칙</strong>
+          <ul>
+            <li><strong>직접 키 우선</strong>: 선택한 모델의 원 제공사 키(Gemini·OpenAI·Claude)가 입력돼 있으면 해당 제공사 API로 직접 호출하고, 없으면 OpenRouter 키로 호출합니다.</li>
+            <li><strong>텍스트(번역·요약) 대체</strong>: Gemini 키와 OpenRouter 키가 모두 없으면 OpenAI 또는 설정에서 고른 Claude 텍스트 모델(Opus/Sonnet/Haiku 5.5)로 자동 대체됩니다.</li>
+            <li><strong>OpenAI 직접 키 참고</strong>: OpenAI API로 직접 이미지 생성 시 비율은 표준 크기(1024×1024, 1536×1024, 1024×1536)로 맞춰지며, 품질 <code>xhigh</code>/<code>max</code>는 <code>high</code>로 처리됩니다.</li>
+            <li><strong>로컬 보안</strong>: API 키는 사용자 PC의 앱 설정 저장소에만 보관되며 외부 중계 서버를 거치지 않습니다.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 2. 폴더 · 세션 관리 -->
+      <section id="workspace" class="doc-section" tabindex="-1">
+        <h2>2. 폴더 · 세션 관리 및 저장 구조</h2>
+
+        <h3>계층 폴더 &amp; 드래그 앤 드롭</h3>
+        <ul>
+          <li><strong>폴더 생성</strong>: 사이드바의 새 폴더 버튼 또는 단축키 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> (macOS: <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>). 폴더를 선택한 상태에서 생성하면 하위 폴더로 만들어집니다.</li>
+          <li><strong>드래그 앤 드롭</strong>: 세션이나 폴더를 끌어 <strong>다른 폴더의 중앙 영역</strong>에 놓으면 해당 폴더 안으로 이동하고, 항목의 <strong>위·아래 경계</strong>에 놓으면 순서를 바꿉니다.</li>
+          <li><strong>이름 변경</strong>: 항목을 더블클릭하거나 컨텍스트 메뉴·<kbd>F2</kbd>로 인라인 편집합니다.</li>
+          <li><strong>폴더 삭제 및 복구</strong>: 폴더 삭제 시 <em>하위 항목 함께 삭제</em> 또는 <em>상위 폴더로 이동 후 폴더만 삭제</em> 중 선택할 수 있으며, 실수로 삭제했더라도 <strong>10초 이내에 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Z</kbd></strong>로 폴더와 세션을 즉시 되돌릴 수 있습니다.</li>
+        </ul>
+
+        <h3>자동 저장 · 결과물 폴더 · 팀 공유</h3>
+        <div class="two-col">
+          <div class="info-box">
+            <h4>생성 결과물 자동 저장</h4>
+            <p>생성된 이미지는 세션 히스토리(세션당 최대 100건)에 보관되는 동시에 디스크에 자동 저장됩니다.</p>
+            <p class="path-box"><code>~/Downloads/AI_Gen/{세션명}/</code></p>
+            <p class="small-note">설정 모달의 <strong>폴더 열기</strong> 버튼으로 즉시 탐색기/Finder를 열 수 있습니다. 앱 히스토리에서 항목을 삭제해도 디스크에 저장된 파일은 지워지지 않습니다.</p>
+          </div>
+          <div class="info-box">
+            <h4>내보내기 · 불러오기 (팀 공유)</h4>
+            <ul>
+              <li><strong>세션 내보내기</strong>: 참조 이미지·분석·히스토리가 모두 담긴 자기완결 <code>.stylestudio.json</code> 파일로 저장합니다.</li>
+              <li><strong>폴더 내보내기</strong>: 폴더 컨텍스트 메뉴에서 하위 폴더와 세션을 한꺼번에 <code>folder_*.json</code>으로 묶어 공유합니다.</li>
+              <li><strong>전체 스냅샷</strong>: 사이드바 상단 전체 저장 버튼으로 모든 폴더·세션 구성을 통째로 백업·이전합니다.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 참조 이미지 분석 -->
+      <section id="analysis" class="doc-section" tabindex="-1">
+        <h2>3. 참조 이미지 분석 &amp; 세부 카드 편집</h2>
+        <p>
+          기본(채팅)·컨셉·일러스트를 제외한 10종 세션은 <strong>참조 이미지 분석 → 이미지 생성</strong> 흐름을 따릅니다.
+          참조 이미지는 드래그 앤 드롭, 파일 선택, 클립보드 붙여넣기(<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>V</kbd>)로 <strong>최대 14장</strong>까지 등록할 수 있습니다.
+        </p>
+
+        <h3>분석 모델 5종</h3>
+        <p>분석 패널 상단 드롭다운에서 작업 성격에 맞는 비전 모델을 선택할 수 있습니다.</p>
+        <ul>
+          <li><strong>Gemini 3.8 Flash (기본)</strong> — 빠르고 비용 효율적이며 대부분의 화풍·캐릭터 분석에 적합합니다.</li>
+          <li><strong>Gemini 3.7 Flash</strong> — 이전 안정 버전 Flash 모델입니다.</li>
+          <li><strong>Gemini 3.1 Pro</strong> — 다중 이미지 비교나 정밀한 구조화가 필요할 때 사용합니다.</li>
+          <li><strong>Claude Opus 5.5 / Sonnet 5.5</strong> — Anthropic Claude 비전 분석을 지원합니다. Anthropic 키가 있으면 직접 호출하고, 없으면 OpenRouter 키로 호출합니다.</li>
+        </ul>
+
+        <h3>통합 프롬프트 &amp; 세부 카드 수정</h3>
+        <ol class="doc-steps">
+          <li><strong>이미지 분석 시작</strong>을 누르면 세션 타입에 맞춘 전용 스키마로 화풍·캐릭터·구도·부정 프롬프트(UI·로고·픽셀·타일맵은 전용 항목 포함)를 추출합니다.</li>
+          <li>기본 화면에는 모든 결과를 조합한 <strong>통합 프롬프트</strong>가 표시됩니다. 우측 상단의 <strong>돋보기(상세 보기)</strong> 버튼을 누르면 세부 분석 카드 모달이 열립니다.</li>
+          <li>원하는 항목(예: 색감, 의상, 부정 프롬프트)을 직접 수정하면 자동 저장되며 통합 프롬프트가 즉시 갱신됩니다.</li>
+          <li>이미지를 추가한 뒤 <strong>분석 강화</strong>를 실행하면 기존 분석 결과를 바탕으로 특징을 더욱 정교하게 보강합니다.</li>
+        </ol>
+      </section>
+
+      <!-- 4. 13종 세션 타입별 가이드 -->
+      <section id="sessions-guide" class="doc-section" tabindex="-1">
+        <h2>4. 13종 세션 타입별 가이드</h2>
+
+        <div tabindex="0" role="region" aria-labelledby="table-sessions-caption" class="table-wrapper">
+          <table>
+            <caption id="table-sessions-caption">AI Style Studio 13종 세션 타입별 특징 및 지원 기능</caption>
+            <thead>
+              <tr>
+                <th scope="col">세션 타입</th>
+                <th scope="col">용도</th>
+                <th scope="col">투명 배경</th>
+                <th scope="col">그리드</th>
+                <th scope="col">핵심 특화 기능</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">기본 (채팅)</th>
+                <td>대화형 생성·반복 편집</td>
+                <td>—</td>
+                <td>1×1~4×4</td>
+                <td>직전 이미지 이어 편집, 4색 어노테이션, 픽셀아트 모드, 자동 요약</td>
+              </tr>
+              <tr>
+                <th scope="row">스타일</th>
+                <td>특정 화풍 재현</td>
+                <td>—</td>
+                <td>—</td>
+                <td>화풍·브러시·팔레트 중심 참조 복제, 구도 스케치(layout)</td>
+              </tr>
+              <tr>
+                <th scope="row">캐릭터</th>
+                <td>동일 캐릭터 유지 생성</td>
+                <td>지원</td>
+                <td>1×1~8×8</td>
+                <td>항상 참조 유지, 캐릭터 외형 정밀 분석, 포즈 스케치(subject)</td>
+              </tr>
+              <tr>
+                <th scope="row">배경</th>
+                <td>게임 환경·스테이지</td>
+                <td>—</td>
+                <td>1×1~8×8</td>
+                <td>배경 전용 분석, 카메라 앵글 20종·렌즈 프리셋, 구도 스케치(layout)</td>
+              </tr>
+              <tr>
+                <th scope="row">아이콘</th>
+                <td>아이템·스킬 아이콘</td>
+                <td>지원</td>
+                <td>1×1~8×8</td>
+                <td>순백/투명 배경, 그리드 세트 생성, 형태 스케치(subject)</td>
+              </tr>
+              <tr>
+                <th scope="row">픽셀 캐릭터</th>
+                <td>캐릭터 스프라이트</td>
+                <td>지원</td>
+                <td>1×1~8×8</td>
+                <td>애니메이션 시트, 디더링 금지 규칙, 자동 픽셀 정규화</td>
+              </tr>
+              <tr>
+                <th scope="row">픽셀 배경</th>
+                <td>픽셀 게임 씬</td>
+                <td>—</td>
+                <td>1×1~8×8</td>
+                <td>하드 에지 색 띠 규칙, 카메라 앵글/렌즈, 자동 픽셀 정규화</td>
+              </tr>
+              <tr>
+                <th scope="row">픽셀 아이콘</th>
+                <td>인벤토리·HUD 픽셀</td>
+                <td>지원</td>
+                <td>1×1~8×8</td>
+                <td>중앙 정렬 순백/투명 배경, 논리 해상도·팔레트 제어</td>
+              </tr>
+              <tr>
+                <th scope="row">UI 디자인</th>
+                <td>게임 UI·HUD 시안</td>
+                <td>—</td>
+                <td>1×1~8×8</td>
+                <td><strong>참조 문서 첨부</strong>(PDF·Excel·CSV·Google Sheets·웹페이지)</td>
+              </tr>
+              <tr>
+                <th scope="row">로고</th>
+                <td>게임 타이틀·브랜드 로고</td>
+                <td>지원</td>
+                <td>1×1~8×8</td>
+                <td>타이포그래피·재질·외곽선·섀도우 15개 항목 전용 분석</td>
+              </tr>
+              <tr>
+                <th scope="row">일러스트</th>
+                <td>다중 캐릭터 키 비주얼</td>
+                <td>—</td>
+                <td>—</td>
+                <td>캐릭터 최대 5명(각 3장) + 배경 5장 + 캐릭터 라벨 구도 스케치</td>
+              </tr>
+              <tr>
+                <th scope="row">컨셉</th>
+                <td>모바일 게임 컨셉 시안</td>
+                <td>—</td>
+                <td>1×1~4×4</td>
+                <td>장르·아트 스타일 프리셋/커스텀 + 자동 프롬프트 조립</td>
+              </tr>
+              <tr>
+                <th scope="row">타일맵</th>
+                <td>유니티용 타일 세트</td>
+                <td>지형 비우기</td>
+                <td>4×4 / 8×8</td>
+                <td>변형 v3·룰타일 8×8 절차적 합성, 24×16 미리보기, 유니티 내보내기</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>주요 특화 세션 실전 팁</h3>
+        <div class="tip-grid">
+          <div class="info-box">
+            <h4>UI 디자인 — 참조 문서 첨부</h4>
+            <p>
+              우측 설정의 한 줄 드롭 영역에 기획서를 끌어다 놓거나 <strong>+</strong>(파일)·<strong>링크</strong>(URL) 버튼으로 추가합니다.
+              <strong>PDF·XLSX/XLS·CSV·MD·TXT</strong> 파일(최대 10MB)과 <strong>공개 Google Sheets·웹페이지 URL</strong>을 지원하며, 파싱된 텍스트(최대 10만 자)가 생성 프롬프트에 직접 주입됩니다.
+            </p>
+          </div>
+          <div class="info-box">
+            <h4>다중 캐릭터 일러스트</h4>
+            <p>
+              캐릭터 카드를 최대 5명까지 만들고 각 카드에 이름과 참조 이미지(최대 3장)를 드래그합니다.
+              배경 참조(최대 5장)와 <strong>구도 스케치</strong>를 함께 등록하면 여러 캐릭터의 위치와 상호작용을 정확하게 제어할 수 있습니다.
+            </p>
+          </div>
+          <div class="info-box">
+            <h4>컨셉 아트 — 자동 프롬프트</h4>
+            <p>
+              좌측 패널에서 장르(하이퍼 캐주얼·퍼즐·시뮬레이션·4X 등)와 아트 스타일(로우 폴리·카툰·셀 셰이딩 등), 플레이 방식, 레퍼런스 게임을 선택합니다.
+              커스텀 장르/스타일도 추가할 수 있으며, 우측 프롬프트란을 비우고 생성하면 입력한 게임 정보로 자동 프롬프트를 조립합니다.
+            </p>
+          </div>
+          <div class="info-box">
+            <h4>기본(채팅) — 이어서 편집 &amp; 자동 요약</h4>
+            <p>
+              직전에 생성된 이미지가 자동으로 첫 번째 참조로 연결되어 "모자 색만 빨간색으로 바꿔줘"처럼 자연스럽게 이어서 수정할 수 있습니다.
+              대화가 길어져 약 30,000토큰을 넘으면 오래된 메시지를 자동 요약해 토큰과 저장 공간을 절약합니다.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 구도 스케치 & 부분 편집 -->
+      <section id="sketch-annotation-guide" class="doc-section" tabindex="-1">
+        <h2>5. 구도 스케치 &amp; 색상별 부분 편집</h2>
+
+        <div class="two-col">
+          <div class="info-box">
+            <h3>구도 스케치 (Concept Sketch)</h3>
+            <p>
+              말로 설명하기 어려운 포즈·시선 방향·화면 배치를 대략적인 선과 라벨로 그려 넣으면, 스케치가 <strong>구도 가이드</strong>로 전달됩니다.
+            </p>
+            <ul>
+              <li><strong>출력 비율 자동 맞춤</strong>: 현재 선택한 비율(1:1, 16:9 등) 그대로 캔버스가 열려 그린 프레이밍이 결과물에 그대로 반영됩니다.</li>
+              <li><strong>세션별 해석 방식</strong>: 배경·UI·스타일은 전체 배치(<code>layout</code>), 캐릭터·아이콘은 포즈·방향·보이는 면(<code>subject</code>)으로 해석해 캐릭터 외형이 낙서처럼 무너지지 않도록 보호합니다.</li>
+              <li><strong>드래그 가능한 라벨</strong>: 일러스트 세션에서는 등록된 캐릭터 이름 버튼을, 일반 세션에서는 자유 텍스트 라벨("폭포", "왼손에 검")을 꽂아 좌표를 전달합니다. 라벨은 그림에 구워지지 않아 언제든 이동·삭제할 수 있습니다.</li>
+              <li><strong>스케치 단축키</strong>: <kbd>B</kbd>(펜), <kbd>E</kbd>(지우개), <kbd>[</kbd>/<kbd>]</kbd>(굵기 조절), <kbd>Ctrl/Cmd</kbd>+<kbd>Z</kbd>(되돌리기), <kbd>Esc</kbd>(닫기) — 한글 자판(IME) 상태에서도 정상 동작합니다.</li>
+            </ul>
+          </div>
+
+          <div class="info-box">
+            <h3>채팅 색상별 부분 편집 (Annotation)</h3>
+            <p>
+              채팅 세션에서 AI가 생성한 이미지 위에 마우스를 올리면 나타나는 <strong>연필(편집)</strong> 버튼으로 부분 편집 캔버스를 엽니다.
+            </p>
+            <ul>
+              <li><strong>4색 펜 영역 지정</strong>: 빨강·노랑·파랑·초록 펜으로 수정할 부위를 칠하고, 우측에서 사용한 색상별로 수정 지시문을 입력합니다.</li>
+              <li><strong>화면 맞춤 &amp; 줌</strong>: 우상단 확대/축소 버튼 또는 <kbd>Ctrl/Cmd</kbd>+마우스 휠로 0.25×~4×까지 정밀하게 확대해 칠할 수 있습니다.</li>
+              <li><strong>모델별 최적화 전달</strong>: 덕테이프(GPT Image) 계열은 합성본과 깨끗한 원본을 함께 전달해 픽셀 단위로 정확히 수정하고, 나노바나나(Gemini) 계열은 컬러 마커가 그림에 남지 않도록 깨끗한 원본과 정규화 좌표(%) 텍스트로 안전하게 전달합니다.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 이미지 모델 & 생성 설정 -->
+      <section id="models-guide" class="doc-section" tabindex="-1">
+        <h2>6. 지원 이미지 모델 &amp; 생성 설정</h2>
+        <p>
+          생성 패널 우측 설정에서 <strong>9종의 이미지 모델</strong> 중 작업에 맞는 모델을 고를 수 있습니다.
+          모델을 바꾸면 해당 모델이 지원하는 비율·해상도·품질·투명 배경 옵션이 자동으로 전환됩니다.
+        </p>
+
+        <div tabindex="0" role="region" aria-labelledby="table-models-caption" class="table-wrapper">
+          <table>
+            <caption id="table-models-caption">지원 이미지 생성 모델 9종 상세 스펙 (v1.4.0 기준)</caption>
+            <thead>
+              <tr>
+                <th scope="col">모델 표시명</th>
+                <th scope="col">제공사 / 슬러그</th>
+                <th scope="col">비율</th>
+                <th scope="col">해상도</th>
+                <th scope="col">품질 티어</th>
+                <th scope="col">최대 참조</th>
+                <th scope="col">투명 배경</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">덕테이프 (기본)</th>
+                <td><code>openai/gpt-image-2</code></td>
+                <td>8종</td>
+                <td>1K 고정</td>
+                <td>low / medium / high</td>
+                <td>16장</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <th scope="row">덕테이프 2.5 플레어</th>
+                <td><code>openai/gpt-image-2.5-flare</code></td>
+                <td>8종</td>
+                <td>1K 고정</td>
+                <td>low ~ max (5단계)</td>
+                <td>16장</td>
+                <td><strong>지원 (알파 PNG)</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">덕테이프 2.5 선버스트</th>
+                <td><code>openai/gpt-image-2.5-sunburst</code></td>
+                <td>8종</td>
+                <td>1K 고정</td>
+                <td>low ~ max (5단계)</td>
+                <td>16장</td>
+                <td><strong>지원 (알파 PNG)</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">덕테이프 2.6 플레어</th>
+                <td><code>openai/gpt-image-2.6-flare</code></td>
+                <td>8종</td>
+                <td>1K 고정</td>
+                <td>low ~ max (5단계)</td>
+                <td>16장</td>
+                <td><strong>지원 (알파 PNG)</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">덕테이프 2.6 선버스트</th>
+                <td><code>openai/gpt-image-2.6-sunburst</code></td>
+                <td>8종</td>
+                <td>1K 고정</td>
+                <td>low ~ max (5단계)</td>
+                <td>16장</td>
+                <td><strong>지원 (알파 PNG)</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">나노바나나 2.1</th>
+                <td><code>google/gemini-nano-banana-2.1</code></td>
+                <td>10종</td>
+                <td>1K / 2K / 4K</td>
+                <td>medium</td>
+                <td>14장</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <th scope="row">나노바나나 프로</th>
+                <td><code>google/gemini-3-pro-image</code></td>
+                <td>10종</td>
+                <td>1K / 2K / 4K</td>
+                <td>medium</td>
+                <td>14장</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <th scope="row">나노바나나2</th>
+                <td><code>google/gemini-3.1-flash-image</code></td>
+                <td>10종</td>
+                <td>1K / 2K / 4K</td>
+                <td>medium</td>
+                <td>14장</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <th scope="row">나노바나나 2 라이트</th>
+                <td><code>google/gemini-3.1-flash-lite-image</code></td>
+                <td>10종</td>
+                <td>1K</td>
+                <td>medium</td>
+                <td>14장</td>
+                <td>—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>핵심 생성 옵션 안내</h3>
+        <ul>
+          <li><strong>한글 자동 번역</strong>: 프롬프트에 한글을 입력하면 생성 시 자동으로 영어로 번역되어 전달됩니다. 영어만 입력하면 원문 그대로 전송됩니다.</li>
+          <li><strong>투명 배경 (알파 PNG)</strong>: <strong>덕테이프 2.5/2.6 계열</strong> 모델과 <strong>캐릭터·아이콘·로고·픽셀 캐릭터·픽셀 아이콘</strong> 세션 조합에서 체크박스가 표시됩니다. 켜면 알파 채널이 살아 있는 PNG로 바로 생성·저장됩니다.</li>
+          <li><strong>고해상도 (2K / 4K)</strong>: 나노바나나 2.1·프로·2에서 지원합니다. 비용이 크게 늘어나므로(2K 약 4배, 4K 약 16배) 클릭 시 확인 모달을 거쳐 안전하게 전환됩니다.</li>
+          <li><strong>카메라 앵글 &amp; 렌즈</strong>: 배경·일러스트·픽셀 배경 세션에서 눈높이·버드아이·로우앵글·3분할·황금비율 등 20종 앵글과 초광각(14mm)~망원(200mm)·매크로·어안·틸트시프트 렌즈 프리셋을 고를 수 있습니다.</li>
+          <li><strong>히스토리 &amp; 즐겨찾기(핀)</strong>: 하단 히스토리에서 마음에 드는 결과에 핀을 꽂아 고정하거나, 항목을 클릭해 당시의 모델·비율·프롬프트 설정을 그대로 복원해 재생성할 수 있습니다.</li>
+        </ul>
+      </section>
+
+      <!-- 7. 픽셀아트 & 픽셀 정규화 -->
+      <section id="pixelart-guide" class="doc-section" tabindex="-1">
+        <h2>7. 픽셀아트 &amp; 픽셀 정규화 파이프라인</h2>
+        <p>
+          AI가 생성한 "픽셀아트처럼 보이는" 1024px 이미지는 확대해 보면 블록 경계가 흐리고 내부에 잡색이 섞여 게임에 바로 쓰기 어렵습니다.
+          AI Style Studio는 <strong>전용 채색 규칙 + 결정론적 픽셀 정규화</strong>로 실제 게임에 투입 가능한 깨끗한 도트 이미지를 만듭니다.
+        </p>
+
+        <ol class="doc-steps">
+          <li><strong>최신 인디 픽셀 채색 규칙</strong>: 구세대 디더링(체커보드 점박이)·안티앨리어싱·그라데이션을 프롬프트에서 금지하고, 휴 시프팅과 선명한 3~5단계 하드 에지 색 띠를 유도합니다.</li>
+          <li><strong>1×1 ~ 8×8 스프라이트 시트</strong>: 그리드를 선택하면 격자선 없이 단일 이미지 안에 최대 64프레임(8×8)을 균등 배치해 생성합니다.</li>
+          <li><strong>자동 픽셀 정규화 (기본 ON)</strong>: 생성 직후 4단계 후처리가 실행됩니다 — ① 격자 자동 감지(그리드 세션은 프레임 수 기준 확정) → ② 각 셀 중앙 60% 코어 영역의 최빈색 추출(경계 흐림 제거) → ③ 빈도 가중 최원점 + k-means 팔레트 양자화 → ④ 정수배 Nearest-Neighbor 업스케일.</li>
+          <li><strong>세부 제어 &amp; 채팅 픽셀아트 모드</strong>: 픽셀 해상도(<code>자동</code>/32/64/128)와 팔레트 색 수(<code>자동</code>/8/16/32/48)를 지정할 수 있으며, 일반 <strong>채팅 세션</strong>에서도 우측 설정의 <strong>픽셀아트 모드</strong>를 켜면 동일한 정규화와 PNG 무손실 저장이 적용됩니다.</li>
+        </ol>
+      </section>
+
+      <!-- 8. 타일맵 & 유니티 임포트 -->
+      <section id="tilemap-guide" class="doc-section" tabindex="-1">
+        <h2>8. 타일맵 제작 &amp; 유니티 임포트</h2>
+        <p>
+          타일맵 세션은 AI에게 타일 기하를 맡기고 자르는 대신, <strong>AI에게 재질 스와치만 생성받고 앱 코드가 엣지 계약을 지켜 타일을 절차적으로 합성</strong>합니다.
+          덕분에 어떤 타일을 무작위로 붙여 놓아도 이음새가 정확히 맞물립니다.
+        </p>
+
+        <div class="two-col">
+          <div class="info-box">
+            <h4>변형 모드 (Variation · 4×4 / 8×8)</h4>
+            <p>단일 지형(잔디, 돌바닥, 모래 등)의 16장 또는 64장 변형 타일을 만듭니다.</p>
+            <ul>
+              <li>모든 타일의 외곽 변 픽셀을 동일하게 유지하면서, 내부만 <strong>최소오차 컷 + 그래디언트 도메인 이식</strong>으로 자연스럽게 교체해 사각 액자 현상 없이 풍부한 랜덤성을 얻습니다.</li>
+              <li>특정 슬롯을 잠그거나 같은 스와치 내에서 즉시 다른 변형으로 재배치할 수 있습니다.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h4>룰타일 모드 (Rule Tile · 8×8 고정)</h4>
+            <p>베이스 지형과 오버레이 지형 2종으로 <strong>유니티 Blob 47종 + 변형 17종 + 순수 베이스 변형 8장</strong>을 합성합니다.</p>
+            <ul>
+              <li><strong>투명 지형 지원</strong>: 베이스 또는 오버레이 지형 입력칸을 비우면 해당 지형이 알파 0(투명)으로 합성되어, 어떤 바닥 레이어 위에도 얹을 수 있는 길/경계 타일이 됩니다.</li>
+              <li><strong>즉시 경계 커스터마이징</strong>: 경계선 프리셋 9종(굵은 맞물림·잔가지·거친 찢김·물결·조약돌·매끈함·직선형·각진 폴리곤·각진 맞물림)과 <strong>2단 계단식 아웃라인</strong>(바깥/안쪽 방향, 폭 1~12px, 색, 불투명도)을 바꾸면 <strong>API 비용 없이 약 0.5초 만에 즉시 재합성</strong>됩니다.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout callout-tip">
+          <strong>타일맵 모델 권장 사항</strong>
+          <p>
+            타일맵 세션은 레이아웃 준수도가 높은 덕테이프(GPT Image) 계열만 선택 가능하며, 기본값인 <strong>덕테이프(<code>gpt-image-2</code>)</strong> 사용을 권장합니다.
+            2.5 계열은 재질 스케일이 커지거나 변형 반복이 생길 수 있습니다. 화풍 지정은 참조 이미지를 업로드해 타일맵 전용 분석을 돌리는 방식이 가장 정확합니다.
+          </p>
+        </div>
+
+        <h3>24×16 배치 미리보기 &amp; 유니티 내보내기</h3>
+        <ul>
+          <li><strong>실시간 미리보기 모달</strong>: 24×16 맵에서 유니티 Rule Tile과 완전히 동일한 규칙표로 타일을 칠하며 접합을 검증할 수 있습니다. (좌클릭: 칠하기/지우개, <kbd>Alt</kbd>+드래그: 즉시 지우기, <kbd>Space</kbd>+드래그 또는 가운데 클릭: 패닝, <kbd>Esc</kbd>: 닫기)</li>
+          <li><strong>자동 유니티 내보내기</strong>: 생성이 확정되면 <code>~/Downloads/AI_Gen/{세션명}/tilemap_YYMMDD_HHMMSS/</code> 폴더에 아래 파일이 자동으로 출력됩니다.
+            <ul>
+              <li><code>tilesheet.png</code> — 합성 완료된 전체 시트 (알파 PNG 보존)</li>
+              <li><code>tiles/tile_NN.png</code> &amp; <code>tiles/tile_base*.png</code> — 개별 타일 및 베이스 변형 8장</li>
+              <li><code>IMPORT_GUIDE.txt</code> — 유니티 PPU 128 임포트 방법과 슬롯별 3×3 규칙표(This/Not/Any)</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 9. AI 에이전트 연동 (MCP) -->
+      <section id="mcp-guide" class="doc-section" tabindex="-1">
+        <h2>9. AI 에이전트 연동 (MCP <code>ss-mcp</code>)</h2>
+        <p>
+          <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Claude 데스크톱</strong> 같은 로컬 AI 에이전트가
+          AI Style Studio의 세션 프롬프트·픽셀 정규화·타일맵 합성 엔진을 그대로 사용해 이미지를 <strong>대량 배치 생성</strong>할 수 있습니다.
+          앱이 꺼져 있어도 앱에 저장된 API 키와 세션 화풍을 읽어 동작하며, 결과는 지정한 출력 폴더에 파일로만 저장됩니다.
+        </p>
+
+        <h3>원클릭 등록 방법</h3>
+        <ol class="doc-steps">
+          <li>앱의 <strong>설정 → AI 에이전트 연동 (MCP)</strong> 섹션을 엽니다.</li>
+          <li>PC에 <strong>Node.js 20.16 이상</strong>이 설치돼 있으면 자동으로 감지됩니다. Node가 없다면 같은 화면의 <strong>실행 파일 다운로드</strong> 버튼으로 런타임 포함 단일 실행 파일을 받을 수 있습니다.</li>
+          <li>사용 중인 에이전트(Claude Code / Codex / Claude 데스크톱) 옆의 <strong>등록</strong> 버튼을 누르고 에이전트를 재시작하면 <code>ai-style-studio</code> MCP 서버가 바로 활성화됩니다.</li>
+        </ol>
+
+        <h3>제공되는 MCP 도구 (13개)</h3>
+        <div tabindex="0" role="region" aria-labelledby="table-mcp-caption" class="table-wrapper">
+          <table>
+            <caption id="table-mcp-caption">AI Style Studio MCP 서버(ss-mcp) 도구 목록</caption>
+            <thead>
+              <tr>
+                <th scope="col">도구 이름</th>
+                <th scope="col">역할</th>
+                <th scope="col">주요 특징</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>ss_info</code></th>
+                <td>환경·키·크레딧 조회</td>
+                <td>제공사별 키 설정 여부, OpenRouter 크레딧, 진행 중 작업 목록</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_models</code></th>
+                <td>모델·프리셋·비용 조회</td>
+                <td>지원 모델 스펙, 카메라 ID, 컨셉 프리셋, 실측 평균 비용</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_list_sessions</code></th>
+                <td>기존 세션 목록 조회</td>
+                <td>앱에 저장된 세션의 화풍·참조 이미지를 배치 작업에 재사용</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_analyze</code></th>
+                <td>참조 이미지 분석</td>
+                <td>참조 이미지 → 재사용 가능한 스타일 프로필 JSON 저장</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_generate_batch</code></th>
+                <td>생성기 대량 배치</td>
+                <td><code>items</code> 자동 그리드 패킹(예: 40개 → 3회 요청), <code>n</code>장 생성, 투명 배경, 픽셀 정규화, 자동 분할</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_concept_batch</code></th>
+                <td>컨셉 아트 대량 생성</td>
+                <td><code>matrix</code>로 장르 × 아트 스타일 조합 자동 생성</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_illustration_batch</code></th>
+                <td>다중 캐릭터 씬 배치</td>
+                <td>같은 캐릭터 세트(최대 5명)로 여러 장면·구도 스케치 생성</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_edit_chain</code></th>
+                <td>순차 편집 체인</td>
+                <td>채팅 "이어서 편집하기"를 다단계 파이프라인으로 병렬 실행</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_tilemap_batch</code></th>
+                <td>타일맵 대량 합성</td>
+                <td>변형·룰타일 시트 생성 + 앱 합성기 실행 + <code>tileset.json</code> 출력</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_job_status</code> / <code>ss_cancel_job</code></th>
+                <td>작업 상태 확인 · 취소</td>
+                <td>진행률·생성 파일·비용 확인 및 남은 단위 즉시 취소</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>ss_split_grid</code> / <code>ss_pixelate</code></th>
+                <td>로컬 후처리 도구</td>
+                <td>API 호출 없이 기존 이미지의 그리드 셀 분할 및 픽셀 정규화</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-info">
+          <strong>과금 안전장치</strong>
+          <p>
+            모든 생성 도구는 <code>dry_run: true</code>(API 호출 없이 요청 수·예상 파일 수·비용 견적만 먼저 확인)와
+            안전 상한(기본 <code>max_requests=30</code>, <code>max_images=60</code>, 선택 <code>max_cost_usd</code>)을 기본으로 제공합니다.
+          </p>
+        </div>
+
+        <h3>에이전트 요청 프롬프트 예시</h3>
+        <div class="code-card">
+          <div class="code-head">
+            <span>예시 1 · 기존 세션 화풍으로 RPG 아이템 아이콘 32개 대량 생성</span>
+            <button type="button" class="copy-btn" data-copy-target="prompt-ex-1">복사</button>
+          </div>
+          <pre><code id="prompt-ex-1">ai-style-studio MCP를 사용해서 기존 "판타지_아이콘" 세션의 화풍으로
+RPG 소비 아이템 32종(체력 포션, 마나 포션, 해독제, 부활 주문서 등)을
+덕테이프 2.6 플레어 투명 배경 PNG로 ./output/items 폴더에 만들어줘.
+먼저 dry_run으로 요청 수와 예상 비용을 확인한 뒤 실행해줘.</code></pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>예시 2 · 유니티용 룰타일 3종 세트 일괄 제작</span>
+            <button type="button" class="copy-btn" data-copy-target="prompt-ex-2">복사</button>
+          </div>
+          <pre><code id="prompt-ex-2">ss_tilemap_batch로 ./refs/handpainted_grass.png 화풍을 분석한 뒤
+유니티용 8x8 룰타일 3세트(잔디 위 흙길, 눈밭 위 돌길, 투명 바닥 위 목재 다리)를
+./output/tilesets 아래에 tileset.json과 함께 생성해줘.</code></pre>
+        </div>
+      </section>
+
+      <!-- 10. 단축키 & 자주 묻는 질문 -->
+      <section id="faq" class="doc-section" tabindex="-1">
+        <h2>10. 단축키 모음 &amp; 자주 묻는 질문</h2>
+
+        <h3>주요 단축키</h3>
+        <div tabindex="0" role="region" aria-labelledby="table-shortcuts-caption" class="table-wrapper">
+          <table>
+            <caption id="table-shortcuts-caption">AI Style Studio 주요 단축키 목록</caption>
+            <thead>
+              <tr>
+                <th scope="col">화면 / 기능</th>
+                <th scope="col">단축키</th>
+                <th scope="col">동작</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">공통 · 참조 이미지</th>
+                <td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd></td>
+                <td>클립보드 이미지 즉시 붙여넣기</td>
+              </tr>
+              <tr>
+                <th scope="row">사이드바 · 폴더</th>
+                <td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd></td>
+                <td>새 폴더 생성</td>
+              </tr>
+              <tr>
+                <th scope="row">사이드바 · 폴더</th>
+                <td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd></td>
+                <td>삭제한 폴더 및 세션 복구 (삭제 후 10초 이내)</td>
+              </tr>
+              <tr>
+                <th scope="row">사이드바 · 항목</th>
+                <td><kbd>F2</kbd></td>
+                <td>선택한 폴더·세션 이름 변경</td>
+              </tr>
+              <tr>
+                <th scope="row">구도 스케치</th>
+                <td><kbd>B</kbd> / <kbd>E</kbd> / <kbd>[</kbd> <kbd>]</kbd></td>
+                <td>펜 / 지우개 / 브러시 굵기 조절 (한글 입력 상태에서도 동작)</td>
+              </tr>
+              <tr>
+                <th scope="row">어노테이션 · 스케치</th>
+                <td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd> / <kbd>Esc</kbd></td>
+                <td>마지막 스트로크 되돌리기 / 모달 닫기</td>
+              </tr>
+              <tr>
+                <th scope="row">어노테이션 캔버스</th>
+                <td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + 마우스 휠</td>
+                <td>캔버스 확대·축소 (0.25× ~ 4×)</td>
+              </tr>
+              <tr>
+                <th scope="row">타일맵 미리보기</th>
+                <td><kbd>Alt</kbd>+드래그 / <kbd>Space</kbd>+드래그</td>
+                <td>즉시 지우기 / 캔버스 패닝 (가운데 클릭 드래그도 패닝)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="accordion-header">
+          <h3>자주 묻는 질문 (FAQ &amp; 문제 해결)</h3>
+          <button type="button" class="btn btn-sm btn-secondary" commandfor="faq-accordion" command="--toggle-all" aria-expanded="false">
+            <span class="expand">모두 펼치기</span>
+            <span class="collapse">모두 접기</span>
+          </button>
+        </div>
+
+        <div class="accordion" id="faq-accordion">
+          <details>
+            <summary>투명 배경(알파 PNG) 체크박스가 보이지 않습니다.</summary>
+            <div class="details-body">
+              <p>
+                투명 배경 옵션은 <strong>① 지원 모델</strong>(덕테이프 2.5 플레어·선버스트, 덕테이프 2.6 플레어·선버스트)과
+                <strong>② 지원 세션</strong>(캐릭터·아이콘·로고·픽셀 캐릭터·픽셀 아이콘) 두 조건이 모두 맞을 때만 표시됩니다.
+                기본 모델인 덕테이프(2.0)나 나노바나나 계열에서는 표시되지 않으므로 모델 드롭다운에서 2.5 또는 2.6 계열을 선택해 주세요.
+              </p>
+            </div>
+          </details>
+
+          <details>
+            <summary>401 · 402 · 403 · 429 API 오류가 발생합니다.</summary>
+            <div class="details-body">
+              <ul>
+                <li><strong>401 (인증 실패)</strong>: 설정에 입력한 API 키가 올바른지, 앞뒤 공백이나 만료 여부를 확인해 주세요.</li>
+                <li><strong>402 (크레딧 부족)</strong>: OpenRouter 또는 해당 제공사 계정의 잔액을 충전해야 합니다.</li>
+                <li><strong>403 (안전 필터 차단)</strong>: 프롬프트나 참조 이미지가 제공사의 콘텐츠 정책에 걸렸습니다. 표현을 순화하거나 다른 모델로 시도해 보세요.</li>
+                <li><strong>429 (요청 과다)</strong>: 잠시 기다린 뒤 다시 시도하거나, MCP 배치 실행 시 <code>concurrency</code> 값을 낮춰 주세요.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>타일맵 세션에서 나노바나나 모델이나 비율·해상도 옵션이 보이지 않습니다.</summary>
+            <div class="details-body">
+              <p>
+                의도된 동작입니다. 타일맵은 정해진 재질 스와치 레이아웃을 정확히 지켜야 절차적 합성이 가능하므로,
+                비율(1:1)·해상도(1K)가 고정되어 있고 레이아웃 준수도가 검증된 <strong>덕테이프 계열 모델만</strong> 선택할 수 있습니다.
+              </p>
+            </div>
+          </details>
+
+          <details>
+            <summary>픽셀아트를 확대했을 때 경계가 흐리거나 색이 너무 단순해집니다.</summary>
+            <div class="details-body">
+              <p>
+                픽셀아트 세션에서는 기본적으로 <strong>픽셀 정규화</strong>가 켜져 있습니다.
+                1×1 자동 격자 감지가 어긋났을 때는 픽셀 해상도를 <code>32</code>/<code>64</code>/<code>128</code>로 직접 지정해 보세요.
+                반대로 색이 너무 단순해 보이면 팔레트 색 수를 <code>32</code> 또는 <code>48</code>로 올리면 세밀한 명암이 살아납니다.
+                채팅 세션에서 픽셀아트를 만들 때는 우측 설정의 <strong>픽셀아트 모드</strong>를 켜야 정규화와 PNG 무손실 저장이 적용됩니다.
+              </p>
+            </div>
+          </details>
+
+          <details>
+            <summary>세션 분석 후 세부 분석 카드가 보이지 않고 통합 프롬프트만 보입니다.</summary>
+            <div class="details-body">
+              <p>
+                화면을 깔끔하게 유지하기 위해 기본 분석 패널에는 통합 프롬프트만 표시됩니다.
+                통합 프롬프트 카드 우측 상단의 <strong>돋보기(세부 보기)</strong> 버튼을 클릭하면 스타일·캐릭터·구도·부정 프롬프트 등 모든 세부 카드를 펼쳐 수정할 수 있습니다.
+              </p>
+            </div>
+          </details>
+
+          <details>
+            <summary>기존 StyleStudio v0.11.0에서 작업하던 세션을 가져올 수 있나요?</summary>
+            <div class="details-body">
+              <p>
+                네! AI Style Studio는 앱 식별자와 설정 경로가 분리되어 기존 StyleStudio와 한 PC에 함께 설치해도 데이터가 섞이지 않으며,
+                기존 앱에서 내보낸 <code>.stylestudio.json</code> 세션·폴더 파일을 그대로 불러와 이어서 작업할 수 있습니다.
+              </p>
+            </div>
+          </details>
+
+          <details>
+            <summary>생성된 이미지 파일의 저작권과 GPL-3.0 라이선스 관계가 궁금합니다.</summary>
+            <div class="details-body">
+              <p>
+                GPL-3.0 라이선스는 <strong>AI Style Studio 프로그램의 소스 코드</strong>에만 적용됩니다.
+                이 앱을 사용해 생성한 이미지 결과물에는 GPL이 적용되지 않으며, 결과물의 이용 권리는 사용하신 AI 제공사(OpenRouter, Google, OpenAI 등)의 약관을 따릅니다.
+              </p>
+            </div>
+          </details>
+
+          <details>
+            <summary>세션을 삭제했는데 디스크 용량이 바로 줄어들지 않습니다.</summary>
+            <div class="details-body">
+              <p>
+                폴더 삭제 되돌리기(<kbd>Ctrl</kbd>+<kbd>Z</kbd>)를 보호하기 위해 삭제 즉시 이미지 파일을 지우지 않습니다.
+                참조되지 않는 고아 이미지 파일은 다음 앱 실행 시 24시간 이상 경과된 항목만 내부 휴지통(<code>images/.trash/</code>)으로 옮겨지고, 14일 뒤 자동으로 영구 삭제됩니다.
+                또한 <code>~/Downloads/AI_Gen/</code>에 저장된 결과물 파일은 자동 삭제 대상이 아니므로 직접 관리하시면 됩니다.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <div class="footer-logo">
+          <img src="assets/icon.png" alt="" width="28" height="28">
+          <strong>AI Style Studio</strong>
+        </div>
+        <p class="footer-meta">
+          Copyright &copy; 2026 최진평 (Jinpyoung Choi). GNU GPL v3.0 이상(GPL-3.0-or-later) 자유 소프트웨어.
+        </p>
+        <p class="footer-note">
+          GPL-3.0은 프로그램의 소스 코드에만 적용되며, 프로그램을 사용해 생성한 이미지 결과물의 권리는 사용된 AI 제공사 약관을 따릅니다.
+        </p>
+      </div>
+      <div class="footer-links">
+        <h3>바로가기</h3>
+        <ul>
+          <li><a href="index.html">홈 (핵심 기능 소개)</a></li>
+          <li><a href="#install">설치 및 API 키 설정</a></li>
+          <li><a href="#models-guide">지원 모델 비교표</a></li>
+          <li><a href="#tilemap-guide">타일맵 &amp; 유니티 임포트</a></li>
+          <li><a href="#mcp-guide">MCP 대량 배치 생성</a></li>
+        </ul>
+      </div>
+      <div class="footer-links">
+        <h3>프로젝트</h3>
+        <ul>
+          <li><a href="https://github.com/zzamjak-cloud/AI_Style_Studio" target="_blank" rel="noopener noreferrer">GitHub 저장소</a></li>
+          <li><a href="https://github.com/zzamjak-cloud/AI_Style_Studio/releases" target="_blank" rel="noopener noreferrer">Releases (다운로드)</a></li>
+          <li><a href="https://github.com/zzamjak-cloud/AI_Style_Studio/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">변경 이력 (CHANGELOG)</a></li>
+          <li><a href="https://github.com/zzamjak-cloud/AI_Style_Studio/issues" target="_blank" rel="noopener noreferrer">이슈 제보 / 문의</a></li>
+          <li><a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPL v3.0 전문</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="assets/main.js"></script>
+</body>
+</html>
