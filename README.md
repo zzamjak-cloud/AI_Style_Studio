@@ -2,6 +2,8 @@
 
 AI를 활용한 게임 아트 제작용 데스크톱 애플리케이션입니다. 로그인 없이 **OpenRouter API Key 하나만 입력하면 누구나** 사용할 수 있습니다.
 
+- **핵심 기능 소개 및 사용 설명서**: <https://zzamjak-cloud.github.io/AI_Style_Studio/>
+
 ## 시작하기
 
 1. [Releases](https://github.com/zzamjak-cloud/AI_Style_Studio/releases)에서 OS에 맞는 설치 파일을 내려받아 설치합니다 (Windows / macOS Universal).
