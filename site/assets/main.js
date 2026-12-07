@@ -148,7 +148,7 @@ document.querySelectorAll('[data-tabs]').forEach((widget) => {
 
   const hasNativeFocusgroup = Object.hasOwn(HTMLElement.prototype, 'focusGroup');
 
-  const selectTab = (selectedTab, { shouldFocus = false } = {}) => {
+  const selectTab = (selectedTab, { shouldFocus = false, shouldScroll = true } = {}) => {
     tabs.forEach((tab, idx) => {
       const isSelected = tab === selectedTab;
       tab.setAttribute('aria-selected', String(isSelected));
@@ -173,12 +173,14 @@ document.querySelectorAll('[data-tabs]').forEach((widget) => {
       selectedTab.focus();
     }
 
-    selectedTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (shouldScroll) {
+      selectedTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   };
 
-  // 초기 탭 tabindex 세팅 (focusgroup 미지원 브라우저용)
+  // 초기 탭 세팅 시에는 페이지 스크롤을 이동시키지 않는다
   const initialSelected = tabs.find((t) => t.getAttribute('aria-selected') === 'true') ?? tabs[0];
-  selectTab(initialSelected);
+  selectTab(initialSelected, { shouldScroll: false });
 
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => selectTab(tab));
@@ -355,5 +357,42 @@ if (copyButtons.length > 0) {
         btn.textContent = '복사 실패';
       }
     });
+  });
+}
+
+// ============================================================================
+// 9. 네이티브 <dialog> 스크린샷/GIF 라이트박스 (배경 클릭 라이트 디스미스 포함)
+// ============================================================================
+const lightbox = document.getElementById('media-lightbox');
+const lightboxImg = document.getElementById('lightbox-img');
+const lightboxCaption = document.getElementById('lightbox-caption');
+const lightboxClose = document.getElementById('lightbox-close');
+
+if (lightbox && lightboxImg && lightboxCaption) {
+  document.querySelectorAll('[data-lightbox-src]').forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      const src = trigger.getAttribute('data-lightbox-src');
+      const caption = trigger.getAttribute('data-lightbox-caption') ?? '';
+      const nestedImg = trigger.querySelector('img');
+      if (!src) return;
+
+      lightboxImg.src = src;
+      lightboxImg.alt = nestedImg?.alt ?? caption;
+      lightboxCaption.textContent = caption;
+      if (typeof lightbox.showModal === 'function') {
+        lightbox.showModal();
+      } else {
+        lightbox.setAttribute('open', '');
+      }
+    });
+  });
+
+  lightboxClose?.addEventListener('click', () => lightbox.close());
+
+  // 다이얼로그 바깥(backdrop) 클릭 시 닫기
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) {
+      lightbox.close();
+    }
   });
 }
