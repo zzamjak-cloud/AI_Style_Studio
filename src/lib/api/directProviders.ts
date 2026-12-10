@@ -96,6 +96,7 @@ async function generateGeminiImage(apiKey: string, req: DirectImageRequest): Pro
   const imageConfig: Record<string, string> = {};
   if (req.aspectRatio) imageConfig.aspectRatio = req.aspectRatio;
   if (req.resolution) imageConfig.imageSize = req.resolution;
+  if (req.background) imageConfig.background = req.background;
 
   const response = await fetch(`${GEMINI_DIRECT_BASE_URL}/models/${req.model}:generateContent`, {
     method: 'POST',

@@ -12,6 +12,8 @@
 //   gemini-3.1-flash-lite   aspect_ratio 14종 · resolution 1K · n 1 · refs 0~14
 // 2026-11-26 실측: gemini-nano-banana-2.1  aspect_ratio 14종 · resolution 1K/2K/4K · n 1 · refs 0~14
 //   프로·나노바나나2는 정식판(-preview 없음)으로 옮겼다. Gemini 직접 API ID도 접두사만 뗀 같은 이름이다.
+// 2026-12-10 실측: gemini-nano-banana-3    aspect_ratio 14종 · resolution 1K/2K/4K · n 1 · refs 0~14
+//   Gemini 직접 API는 background:'transparent'·8K를 지원하지만 OpenRouter 실측에는 미노출.
 //
 // **마스크/인페인팅은 어떤 모델도 지원하지 않는다.** OpenRouter Image API에는 mask 필드가 없고
 // `/api/v1/images/edits` 엔드포인트 자체가 존재하지 않는다(2026-09-09 확인). 부분 편집을 어떻게
@@ -74,6 +76,7 @@ export type AnnotationMode = 'composite' | 'coordinates';
 export type ModelAvailability = 'available' | 'pending';
 
 export type ImageGenerationModel =
+  | 'google/gemini-nano-banana-3'
   | 'google/gemini-nano-banana-2.1'
   | 'google/gemini-3-pro-image'
   | 'google/gemini-3.1-flash-image'
@@ -85,6 +88,7 @@ export type ImageGenerationModel =
   | 'openai/gpt-image-2.6-sunburst';
 
 export type GeminiImageGenerationModel =
+  | 'google/gemini-nano-banana-3'
   | 'google/gemini-nano-banana-2.1'
   | 'google/gemini-3-pro-image'
   | 'google/gemini-3.1-flash-image'
@@ -216,6 +220,28 @@ export const IMAGE_MODELS: ImageModelDefinition[] = [
       maxReferenceImages: 16,
       maxImagesPerRequest: 10,
       transparentBackground: true,
+    },
+  },
+  /*
+    2026-12-10 OpenRouter 등재 확인 (`/api/v1/images/models` 실측):
+      aspect_ratio 14종(앱은 표준 10종 노출) · resolution 1K/2K/4K · n 1 · input_references 0~14
+      Gemini 직접 API는 background:'transparent'·8K를 지원하지만 OpenRouter 실측에는 아직 미노출.
+      단가: 이미지 출력 $30/1M 토큰.
+    재확인: curl -s https://openrouter.ai/api/v1/images/models | jq '.data[] | select(.id=="google/gemini-nano-banana-3")'
+  */
+  {
+    id: 'google/gemini-nano-banana-3',
+    label: '나노바나나 3',
+    provider: 'gemini',
+    availability: 'available',
+    annotationMode: 'coordinates',
+    supports: {
+      aspectRatios: GEMINI_ASPECT_RATIOS,
+      imageSizes: ['1K', '2K', '4K'],
+      qualities: ['medium'],
+      maxReferenceImages: 14,
+      maxImagesPerRequest: 1,
+      transparentBackground: false,
     },
   },
   {
