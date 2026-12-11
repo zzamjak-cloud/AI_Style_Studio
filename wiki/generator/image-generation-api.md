@@ -1,5 +1,7 @@
 # 이미지 생성 API·입력 처리
 
+> 구독 CLI 경로(Antigravity·Codex)가 켜져 있으면 같은 `generateImagesViaOpenRouter` 안에서 CLI 로 분기한다 — 요청당 1장·비율만 반영 → `api/cli-agents.md`
+
 이미지 생성을 실제로 수행하는 통합 훅과 모델 정의, 그리고 참조 이미지의 업로드·붙여넣기·다운스케일 처리를 정리한다. **v0.6부터 모든 모델(Gemini/OpenAI)이 OpenRouter Image API(`POST /api/v1/images`) 단일 경로**를 사용하며, `ImageGeneratorPanel.handleGenerate` 는 provider 분기 없이 `useImageGenerator.generateImage` 하나를 호출한다.
 
 ## 관련 파일

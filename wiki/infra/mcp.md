@@ -1,6 +1,6 @@
 # AI 에이전트 연동 (MCP 서버 `ss-mcp`) — 대량 배치 생성
 
-로컬 AI 에이전트(Claude Code CLI·데스크톱, Codex CLI·데스크톱, Claude 데스크톱)가 StyleStudio 의
+로컬 AI 에이전트(Claude Code CLI·데스크톱, Codex CLI·데스크톱, Claude 데스크톱, Antigravity CLI)가 StyleStudio 의
 **세션별 생성 기능을 대량 배치로** 쓰게 하는 MCP stdio 서버. 앱이 **꺼져 있어도** 앱 설정의 API 키
 (OpenRouter·Gemini·OpenAI·Anthropic — 직접 키가 있으면 해당 제공사 모델은 직접 API)로 동작하며, 결과는 **파일로만** 남긴다(세션을 만들지 않는다).
 
@@ -174,6 +174,7 @@
 | Claude Code | `~/.claude.json` | JSON `mcpServers` | CLI + 데스크톱 앱 Code 탭 |
 | Codex | `$CODEX_HOME/config.toml` (기본 `~/.codex`) | TOML `[mcp_servers.ai-style-studio]` | CLI + Codex 데스크톱 앱 |
 | Claude 데스크톱 | `%APPDATA%\Claude\claude_desktop_config.json` (mac `~/Library/Application Support/Claude/`) | JSON | 채팅 앱 |
+| Antigravity | `~/.gemini/config/mcp_config.json` | JSON `mcpServers` | CLI(`agy`). `~/.gemini/antigravity/mcp_config.json` 은 이 파일로의 심볼릭 링크라 원자적 교체가 링크를 깨지 않게 실제 파일 경로에 쓴다. IDE 는 별도 파일 `~/.gemini/antigravity-ide/mcp_config.json` 을 쓸 수 있어 대상에서 뺐다(미확인) |
 
 등록 항목: 이름 `ai-style-studio`, command·args = 위 "배포 방식" 표, env `AI_STYLE_STUDIO_DATA_DIR` = 앱 `app_data_dir`.
 설정 파일 규칙(테스트로 고정): 쓰기 전 `<파일>.ssbak` 백업(`fs::copy` 로 권한 보존), **원자적 교체**(`.sstmp` → rename,

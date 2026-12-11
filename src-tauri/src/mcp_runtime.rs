@@ -32,7 +32,7 @@ pub struct NodeRuntime {
 }
 
 /// 자식 프로세스를 콘솔 창 없이 실행하고 제한 시간 안에 stdout 을 받는다.
-fn run_capture(program: &Path, args: &[&str], timeout: Duration) -> Option<String> {
+pub(crate) fn run_capture(program: &Path, args: &[&str], timeout: Duration) -> Option<String> {
     let mut command = Command::new(program);
     command
         .args(args)

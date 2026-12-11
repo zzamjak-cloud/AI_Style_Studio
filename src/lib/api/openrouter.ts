@@ -2,7 +2,8 @@
 // - 텍스트/비전: POST /api/v1/chat/completions (OpenAI 호환)
 // - 이미지 생성: POST /api/v1/images (전용 Image API, input_references 지원)
 // Gemini/OpenAI/Anthropic 직접 키가 설정돼 있으면 해당 제공사 모델은 직접 API 로 보내고(providerKeys),
-// 없으면 OpenRouter 통합 키로 보낸다.
+// 없으면 OpenRouter 통합 키로 보낸다. 구독 CLI(cliAgents)가 켜져 있으면 해당 제공사 이미지는 CLI 로,
+// 텍스트는 맞는 키가 하나도 없을 때만 CLI 로 보낸다.
 
 import { logger } from '../logger';
 import {
@@ -14,6 +15,14 @@ import {
 } from './providerKeys';
 import { DIRECT_TEXT_FALLBACK_MODEL, directChatEndpoint, generateImagesDirect } from './directProviders';
 import { anthropicChatComplete } from './anthropicClient';
+import {
+  CLI_BACKEND_LABEL,
+  cliBackendForImageModel,
+  cliBackendForText,
+  cliModelFor,
+  getCliRunner,
+  type CliBackend,
+} from './cliAgents';
 
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
@@ -53,6 +62,11 @@ interface ChatCompleteParams {
   model: string;
   messages: ChatMessageInput[];
   maxTokens?: number;
+  /**
+   * 맞는 키가 없을 때 구독 CLI 로 대신 처리해도 되는가 (기본 true).
+   * 번역처럼 실패해도 원문으로 진행하는 보조 호출은 false — CLI 는 요청당 수십 초가 걸린다.
+   */
+  allowCli?: boolean;
 }
 
 /** data URL을 chat completions image_url 파트로 변환 */
@@ -75,14 +89,15 @@ type ChatRoute =
       model: string;
       maxTokensField: 'max_tokens' | 'max_completion_tokens';
     }
-  | { kind: 'anthropic'; apiKey: string; model: string };
+  | { kind: 'anthropic'; apiKey: string; model: string }
+  | { kind: 'cli'; backend: CliBackend };
 
 /**
  * 텍스트 요청 경로 결정: 원 제공사 직접 키 → OpenRouter → 다른 직접 키(대체 모델).
  * 텍스트 모델은 대체해도 기능이 같으므로 마지막 단계까지 허용한다.
  * 단, 사용자가 Claude 모델을 직접 고른 경우는 다른 모델로 몰래 바꾸지 않고 에러를 낸다.
  */
-function resolveChatRoute(apiKey: string, model: string): ChatRoute {
+function resolveChatRoute(apiKey: string, model: string, allowCli = true): ChatRoute {
   const keys = getProviderKeys();
   const provider = providerOfModel(model);
   const direct = (p: DirectProvider, directModel: string): ChatRoute => ({
@@ -117,16 +132,22 @@ function resolveChatRoute(apiKey: string, model: string): ChatRoute {
   if (keys.openai) return direct('openai', DIRECT_TEXT_FALLBACK_MODEL.openai);
   if (keys.anthropic) return { kind: 'anthropic', apiKey: keys.anthropic, model: keys.anthropicTextModel };
 
+  const cli = allowCli ? cliBackendForText(keys) : null;
+  if (cli) return { kind: 'cli', backend: cli };
+
   throw new Error(
     'API Key가 비어있습니다. 설정에서 OpenRouter·Gemini·OpenAI·Anthropic 중 하나의 키를 입력하세요.'
   );
 }
 
 export async function chatComplete(apiKey: string, params: ChatCompleteParams): Promise<string> {
-  const route = resolveChatRoute(apiKey, params.model);
+  const route = resolveChatRoute(apiKey, params.model, params.allowCli ?? true);
 
   if (route.kind === 'anthropic') {
     return anthropicChatComplete(route.apiKey, { ...params, model: route.model });
+  }
+  if (route.kind === 'cli') {
+    return chatCompleteViaCli(route.backend, params.messages);
   }
 
   const body: Record<string, unknown> = {
@@ -174,6 +195,31 @@ export async function chatComplete(apiKey: string, params: ChatCompleteParams): 
     throw new Error('API 응답에 텍스트가 없습니다. 다시 시도해주세요.');
   }
 
+  return text;
+}
+
+/** chat 메시지를 CLI 한 번의 요청문으로 펼친다. 이미지 파트는 순서대로 첨부 파일이 된다. */
+async function chatCompleteViaCli(backend: CliBackend, messages: ChatMessageInput[]): Promise<string> {
+  const images: string[] = [];
+  const sections = messages.map((message) => {
+    const parts = typeof message.content === 'string' ? [{ type: 'text', text: message.content } as ChatTextPart] : message.content;
+    const lines = parts.map((part) => {
+      if (part.type === 'text') return part.text;
+      images.push(part.image_url.url);
+      return `[attached image #${images.length}]`;
+    });
+    return `### ${message.role.toUpperCase()}\n${lines.join('\n')}`;
+  });
+  const keys = getProviderKeys();
+  const text = await getCliRunner().completeText({
+    backend,
+    prompt: sections.join('\n\n'),
+    images,
+    model: cliModelFor(backend, keys),
+  });
+  if (!text.trim()) {
+    throw new Error(`${CLI_BACKEND_LABEL[backend]} 응답에 텍스트가 없습니다. 다시 시도해주세요.`);
+  }
   return text;
 }
 
@@ -244,6 +290,10 @@ export async function generateImagesViaOpenRouter(
   if (provider === 'anthropic') {
     throw new Error('Claude 모델은 이미지 생성을 지원하지 않습니다.');
   }
+  const cli = cliBackendForImageModel(request.model, keys);
+  if (cli) {
+    return generateImagesViaCli(cli, request);
+  }
   if (provider && keys[provider]) {
     const direct = await generateImagesDirect(provider, keys[provider], {
       ...request,
@@ -255,7 +305,9 @@ export async function generateImagesViaOpenRouter(
   const cleanApiKey = resolveOpenRouterKey(apiKey) || keys.openrouter;
   if (!cleanApiKey) {
     const needed = provider === 'gemini' ? 'Gemini' : provider === 'openai' ? 'OpenAI' : '해당 제공사';
-    throw new Error(`이 모델을 쓰려면 설정에서 ${needed} API 키 또는 OpenRouter API 키를 입력하세요.`);
+    const cli = provider === 'gemini' ? 'Antigravity CLI' : provider === 'openai' ? 'Codex CLI' : '';
+    const cliHint = cli ? ` 구독으로 쓰려면 설정에서 "${cli}로 생성"을 켜세요.` : '';
+    throw new Error(`이 모델을 쓰려면 설정에서 ${needed} API 키 또는 OpenRouter API 키를 입력하세요.${cliHint}`);
   }
 
   const body: Record<string, unknown> = {
@@ -311,4 +363,34 @@ export async function generateImagesViaOpenRouter(
     usage: result?.usage && typeof result.usage === 'object' ? result.usage : undefined,
     id: typeof result?.id === 'string' ? result.id : undefined,
   };
+}
+
+/**
+ * 구독 CLI 로 생성 — 요청당 1장이라 `n` 장은 순차로 부른다.
+ * 해상도·품질은 CLI 도구가 받지 않아 무시한다(비율만 전달). 투명 배경은 Codex 에만 문구로 요청한다.
+ */
+async function generateImagesViaCli(backend: CliBackend, request: ImageApiRequest): Promise<GeneratedImageBatch> {
+  const keys = getProviderKeys();
+  const runner = getCliRunner();
+  const count = Math.max(1, Math.min(request.n ?? 1, 10));
+  const prompt =
+    backend === 'codex' && request.background === 'transparent'
+      ? `${request.prompt}\n\nUse a transparent background (alpha PNG).`
+      : request.prompt;
+  const images: GeneratedImage[] = [];
+  for (let i = 0; i < count; i++) {
+    if (request.signal?.aborted) break;
+    const result = await runner.generateImage({
+      backend,
+      prompt,
+      aspectRatio: request.aspectRatio,
+      references: request.inputReferences?.map((img) => (img.startsWith('data:') ? img : `data:image/png;base64,${img}`)),
+      model: cliModelFor(backend, keys),
+    });
+    images.push(...result.slice(0, 1));
+  }
+  if (images.length === 0) {
+    throw new Error(`${CLI_BACKEND_LABEL[backend]} 에서 이미지를 받지 못했습니다.`);
+  }
+  return { images };
 }

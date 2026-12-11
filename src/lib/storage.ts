@@ -1,5 +1,5 @@
 import { Store } from '@tauri-apps/plugin-store';
-import { EMPTY_PROVIDER_KEYS, normalizeClaudeTextModel, type ProviderKeys } from './api/providerKeys';
+import { DEFAULT_CODEX_MODEL, EMPTY_PROVIDER_KEYS, normalizeClaudeTextModel, type ProviderKeys } from './api/providerKeys';
 import { save, open } from '@tauri-apps/plugin-dialog';
 import { writeTextFile, readTextFile } from '@tauri-apps/plugin-fs';
 import { Session } from '../types/session';
@@ -50,11 +50,14 @@ export async function saveProviderApiKeys(keys: ProviderKeys): Promise<void> {
     ['openai_api_key', keys.openai.trim()],
     ['anthropic_api_key', keys.anthropic.trim()],
     ['anthropic_text_model', normalizeClaudeTextModel(keys.anthropicTextModel)],
+    ['cli_codex_model', keys.codexModel.trim()],
   ];
   for (const [storeKey, value] of entries) {
     if (value) await store.set(storeKey, value);
     else await store.delete(storeKey);
   }
+  await store.set('cli_antigravity_enabled', keys.cliAntigravity);
+  await store.set('cli_codex_enabled', keys.cliCodex);
   await store.save();
   logger.debug('✅ API 키 저장 완료:', entries.filter(([, v]) => v).map(([k]) => k).join(', ') || '없음');
 }
@@ -73,6 +76,9 @@ export async function loadProviderApiKeys(): Promise<ProviderKeys> {
       openai: await read('openai_api_key'),
       anthropic: await read('anthropic_api_key'),
       anthropicTextModel: normalizeClaudeTextModel(await read('anthropic_text_model')),
+      cliAntigravity: (await store.get<boolean>('cli_antigravity_enabled')) === true,
+      cliCodex: (await store.get<boolean>('cli_codex_enabled')) === true,
+      codexModel: (await read('cli_codex_model')) || DEFAULT_CODEX_MODEL,
     };
   } catch (error) {
     logger.error('API 키 로드 오류:', error);

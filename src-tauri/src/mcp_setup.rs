@@ -1,6 +1,6 @@
 //! MCP 클라이언트 등록
 //!
-//! `ss-mcp` 서버를 AI 클라이언트(Claude Code, Codex, Claude 데스크톱)의 설정 파일에
+//! `ss-mcp` 서버를 AI 클라이언트(Claude Code, Codex, Claude 데스크톱, Antigravity)의 설정 파일에
 //! 등록·해제한다. Tauri 타입에 의존하지 않는 순수 로직이라 단위 테스트로 고정한다.
 //!
 //! **남의 앱 설정 파일을 수정하는 코드다.** 다음을 지킨다.
@@ -92,6 +92,12 @@ pub const CLIENTS: &[McpClient] = &[
         covers: "채팅 앱",
         format: ConfigFormat::Json,
     },
+    McpClient {
+        id: "antigravity",
+        label: "Antigravity",
+        covers: "CLI(agy)",
+        format: ConfigFormat::Json,
+    },
 ];
 
 fn find_client(id: &str) -> Result<&'static McpClient, String> {
@@ -129,6 +135,8 @@ pub fn config_path(id: &str) -> Option<PathBuf> {
                 Some(dirs::config_dir()?.join("Claude").join("claude_desktop_config.json"))
             }
         }
+        // agy CLI 가 읽는 파일 (`~/.gemini/antigravity/mcp_config.json` 은 이 파일로의 심볼릭 링크)
+        "antigravity" => Some(home.join(".gemini").join("config").join("mcp_config.json")),
         _ => None,
     }
 }

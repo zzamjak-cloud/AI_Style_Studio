@@ -17,6 +17,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+mod cli_agent;
 mod mcp_commands;
 mod mcp_runtime;
 mod mcp_setup;
@@ -41,7 +42,10 @@ pub fn run() {
             mcp_commands::mcp_register,
             mcp_commands::mcp_unregister,
             mcp_commands::mcp_config_snippet,
-            mcp_commands::mcp_download_server
+            mcp_commands::mcp_download_server,
+            cli_agent::cli_agent_status,
+            cli_agent::cli_generate_image,
+            cli_agent::cli_complete_text
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

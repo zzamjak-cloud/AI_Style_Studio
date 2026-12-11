@@ -211,6 +211,10 @@ export function getProviderKeysFor(dataDir: string): ProviderKeys {
     openai: read('openai_api_key'),
     anthropic: read('anthropic_api_key'),
     anthropicTextModel: normalizeClaudeTextModel(read('anthropic_text_model')),
+    // 구독 CLI 경로는 앱(Tauri) 전용 — MCP 서버는 API 키로만 생성한다
+    cliAntigravity: false,
+    cliCodex: false,
+    codexModel: '',
   };
 }
 

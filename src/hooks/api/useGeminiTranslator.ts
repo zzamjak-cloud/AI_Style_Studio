@@ -25,6 +25,8 @@ export function useGeminiTranslator() {
       const text = await chatComplete(apiKey, {
         model: GEMINI_FLASH_TEXT_MODEL,
         messages: [{ role: 'user', content: prompt }],
+        // 구독 CLI 만 있을 때는 번역하지 않고 원문으로 보낸다 — CLI 이미지 모델이 한국어를 그대로 이해한다
+        allowCli: false,
       });
       return text.trim() || fallback;
     } catch (error) {

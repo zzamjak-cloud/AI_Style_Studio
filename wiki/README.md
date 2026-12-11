@@ -97,6 +97,7 @@ AI 게임 아트 제작 데스크톱 앱(React 19 + Tauri v2)의 AI 탐색용 �
 | 파일 드롭이 한 컴포넌트에만 감 / 리스너 중복 / prod에 debug 로그 노출 | `infra/window.md` |
 | Claude Code·Codex로 세션 기능 대량 배치 생성 / MCP 도구·비용 견적 / ss-mcp 빌드(Bun)·번들 | `infra/mcp.md` |
 | MCP 등록 버튼이 비활성(ss-mcp 없음) / 앱 업데이트 후 에이전트가 구버전 서버 사용 | `infra/mcp.md` |
+| API 키 없이 구독 CLI(Antigravity `agy`·Codex)로 생성 / CLI 결과 이미지를 못 찾음 / Codex 이미지 도구 없음 | `api/cli-agents.md` |
 | API 에러가 영문 raw로 노출 / 402·429 메시지 안 뜸 | `api/overview.md` |
 | 번역이 원문 그대로 나옴 / 배치 번역 순서 어긋남 / API 키 없이 호출 / Gemini·OpenAI·Claude 직접 키 라우팅 / Claude 이미지 분석 | `api/overview.md` |
 | 확인창이 안 뜨거나 무한 대기 / Enter·ESC 무반응 | `ui/overview.md` |
@@ -183,6 +184,7 @@ AI 게임 아트 제작 데스크톱 앱(React 19 + Tauri v2)의 AI 탐색용 �
 | 파일 | 내용 |
 |------|------|
 | `overview.md` | API 에러 처리(apiErrorHandler)·한↔영 번역(useGeminiTranslator)·API 키/저장 경로 |
+| `cli-agents.md` | 구독 CLI(Antigravity `agy`·Codex) 생성 — 라우팅·결과 수집·실측·함정 |
 
 ### ui/ — 공통 UI
 | 파일 | 내용 |
@@ -254,4 +256,5 @@ AI 게임 아트 제작 데스크톱 앱(React 19 + Tauri v2)의 AI 탐색용 �
 - **`useWindowState()` 는 정의만 있고 호출부 없음** — 창은 `tauri.conf.json`의 `maximized:true`로만 시작.
 - **MCP 서버(`mcp/`)는 앱 소스(`src/`)를 그대로 번들한다** — `sessionPrompts`·`openrouter`·`imageModels`·`pixelate`·분석기를 고치면 MCP 동작도 바뀐다(`npm run mcp:test` 로 확인). 공유 코드에 `console.log`·DOM·Tauri 의존을 새로 넣으면 헤드리스 서버가 깨질 수 있다. 등록되는 실행 파일은 `app_local_data_dir/mcp/` 사본이다. → `infra/mcp.md`
 - **`useImageGenerator` 는 `promptIsFinal` 이면 세션 템플릿을 다시 씌우지 않는다** — 생성 패널이 이미 완성한 프롬프트를 훅이 또 감싸던 이중 래핑(타일맵은 룰타일 프롬프트가 variation 템플릿 안에 통째로)을 2026-10-08 수정. 새 호출부가 완성 프롬프트를 넘기면 반드시 `promptIsFinal: true`. → `generator/image-generation-api.md`
+- **구독 CLI(`cliAgents.ts`)는 MCP 에도 번들된다** — Tauri import 금지, 실행기는 `main.tsx` 가 주입한다. CLI 가 켜진 제공사의 이미지는 API 키보다 우선한다. → `api/cli-agents.md`
 - **OpenRouter API 키는 `.env`가 아니라 SettingsModal 입력→store 영속.** 로그인/인증 게이트는 없다(v1.0.0에서 Google OAuth 제거) — 앱은 키만 있으면 누구나 사용한다. `.env`는 필요 없다.

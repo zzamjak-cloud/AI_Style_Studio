@@ -39,6 +39,8 @@ flate2 = "1"
 sha2 = "0.10"
 url = "2"
 tokio = { version = "1", features = ["sync"] }
+# CLI 에이전트(구독) 이미지 생성 — 참조·결과 이미지 입출력 → src/cli_agent.rs
+base64 = "0.22"
 
 [dev-dependencies]
 # MCP 런타임 다운로드 테스트용 로컬 HTTP 서버 → src/mcp_runtime.rs

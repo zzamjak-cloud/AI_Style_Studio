@@ -23,6 +23,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { registerTauriCliRunner } from "./lib/services/cliAgentService";
+
+// 구독 CLI(Antigravity·Codex) 생성 경로를 공통 클라이언트에 연결한다
+registerTauriCliRunner();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

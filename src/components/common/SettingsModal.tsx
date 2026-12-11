@@ -4,7 +4,13 @@ import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import { getVersion } from '@tauri-apps/api/app';
 import { getAiGenRoot } from '../../lib/config/paths';
 import { McpSettingsSection } from './McpSettingsSection';
-import { CLAUDE_TEXT_MODELS, hasAnyApiKey, type ProviderKeys } from '../../lib/api/providerKeys';
+import {
+  CLAUDE_TEXT_MODELS,
+  DEFAULT_CODEX_MODEL,
+  hasAnyApiKey,
+  type ProviderKeys,
+} from '../../lib/api/providerKeys';
+import { getCliAgentStatus, type CliBackendStatus } from '../../lib/services/cliAgentService';
 
 // 제공사별 키 입력 필드 정의
 const KEY_FIELDS: {
@@ -66,6 +72,7 @@ export const SettingsModal = memo(function SettingsModal({
   const [saveNotification, setSaveNotification] = useState<string | null>(null);
   const [version, setVersion] = useState('');
   const [showAbout, setShowAbout] = useState(false);
+  const [cliStatus, setCliStatus] = useState<CliBackendStatus[] | null>(null);
 
   useEffect(() => {
     setKeys(currentKeys);
@@ -75,6 +82,14 @@ export const SettingsModal = memo(function SettingsModal({
     getVersion().then(setVersion).catch(() => setVersion('0.0.0'));
   }, []);
 
+  // 구독 CLI 설치·로그인 상태 (모달이 열릴 때마다 다시 확인)
+  useEffect(() => {
+    if (!isOpen) return;
+    getCliAgentStatus()
+      .then(setCliStatus)
+      .catch(() => setCliStatus([]));
+  }, [isOpen]);
+
   const handleSave = () => {
     const trimmed: ProviderKeys = {
       openrouter: keys.openrouter.trim(),
@@ -82,6 +97,9 @@ export const SettingsModal = memo(function SettingsModal({
       openai: keys.openai.trim(),
       anthropic: keys.anthropic.trim(),
       anthropicTextModel: keys.anthropicTextModel,
+      cliAntigravity: keys.cliAntigravity,
+      cliCodex: keys.cliCodex,
+      codexModel: keys.codexModel.trim() || DEFAULT_CODEX_MODEL,
     };
     if (hasAnyApiKey(trimmed)) {
       onSave(trimmed);
@@ -91,7 +109,7 @@ export const SettingsModal = memo(function SettingsModal({
         onClose();
       }, 1500);
     } else {
-      alert('API Key를 하나 이상 입력해주세요');
+      alert('API Key를 하나 이상 입력하거나 구독 CLI 생성을 켜주세요');
     }
   };
 
@@ -189,6 +207,68 @@ export const SettingsModal = memo(function SettingsModal({
               키는 하나 이상 입력하면 됩니다. Gemini/OpenAI/Claude 키가 있으면 해당 모델은 직접 API를 우선 사용하고,
               없으면 OpenRouter 키로 호출합니다. 번역·분석은 Gemini 키(또는 OpenRouter)가 없으면 OpenAI·Claude 텍스트 모델로 대체됩니다.
               Claude 분석 모델은 분석 패널의 모델 선택에서 고를 수 있습니다.
+            </p>
+          </div>
+
+          {/* 구독 CLI 생성 — API 키 대신 로컬 CLI 에이전트의 구독으로 이미지 생성 */}
+          <div className="space-y-3">
+            <label className="block text-sm font-semibold text-gray-700">구독 CLI로 생성 (API 키 없이)</label>
+            {(
+              [
+                {
+                  id: 'antigravity',
+                  flag: 'cliAntigravity',
+                  title: 'Antigravity CLI로 생성',
+                  desc: 'Gemini(나노바나나) 모델 선택 시 agy 구독으로 생성합니다.',
+                },
+                {
+                  id: 'codex',
+                  flag: 'cliCodex',
+                  title: 'Codex CLI로 생성',
+                  desc: 'GPT Image(덕테이프) 모델 선택 시 ChatGPT 구독으로 생성합니다.',
+                },
+              ] as const
+            ).map((item) => {
+              const status = cliStatus?.find((s) => s.id === item.id);
+              return (
+                <div key={item.id} className="p-3 border border-gray-200 rounded-lg">
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={keys[item.flag]}
+                      onChange={(e) => setKeys((prev) => ({ ...prev, [item.flag]: e.target.checked }))}
+                      className="mt-1"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-gray-800">{item.title}</span>
+                      <span className="block text-xs text-gray-500">{item.desc}</span>
+                      <span className={`block text-xs mt-1 ${status?.path ? 'text-green-700' : 'text-amber-700'}`}>
+                        {cliStatus === null ? '상태 확인 중…' : status?.note ?? '상태를 확인하지 못했습니다'}
+                      </span>
+                    </span>
+                  </label>
+                  {item.id === 'codex' && keys.cliCodex && (
+                    <div className="mt-2 pl-6">
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">Codex 모델</label>
+                      <input
+                        type="text"
+                        value={keys.codexModel}
+                        onChange={(e) => setKeys((prev) => ({ ...prev, codexModel: e.target.value }))}
+                        placeholder={DEFAULT_CODEX_MODEL}
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        ChatGPT 로그인에서 지원되는 모델이어야 합니다 (터미널 `codex debug models`).
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <p className="text-xs text-gray-500 p-3 bg-gray-50 border border-gray-200 rounded-lg leading-relaxed">
+              켜면 해당 제공사 이미지 모델은 API 키보다 CLI 구독을 우선 사용합니다. 요청당 1장·장당 30~70초이며,
+              해상도·품질은 반영되지 않고 비율만 전달됩니다. 키가 없으면 참조 분석·요약도 CLI로 처리하고 번역은 건너뜁니다.
+              CLI는 터미널에서 미리 로그인해 두세요.
             </p>
           </div>
 

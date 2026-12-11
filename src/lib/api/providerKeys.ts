@@ -10,7 +10,16 @@ export interface ProviderKeys {
   anthropic: string;
   /** Claude 키만 있을 때 번역 등 텍스트 요청을 대신 처리할 Claude 모델(직접 API ID). 키는 아니지만 같은 경로로 저장·전달된다 */
   anthropicTextModel: string;
+  /** 구독 CLI 로 생성: Gemini(google/*) 이미지 → Antigravity CLI(`agy`) */
+  cliAntigravity: boolean;
+  /** 구독 CLI 로 생성: GPT Image(openai/*) 이미지 → Codex CLI (ChatGPT 구독 로그인) */
+  cliCodex: boolean;
+  /** Codex 를 오케스트레이션할 모델 — config.toml 기본 모델이 ChatGPT 로그인에서 거부될 수 있어 명시한다 */
+  codexModel: string;
 }
+
+/** Codex 오케스트레이션 기본 모델 (`codex debug models` 의 목록 노출 모델) */
+export const DEFAULT_CODEX_MODEL = 'gpt-6-luna';
 
 /** 텍스트 대체용으로 고를 수 있는 Claude 모델 (직접 API ID) */
 export const CLAUDE_TEXT_MODELS = [
@@ -45,6 +54,9 @@ export const EMPTY_PROVIDER_KEYS: ProviderKeys = {
   openai: '',
   anthropic: '',
   anthropicTextModel: DEFAULT_CLAUDE_TEXT_MODEL,
+  cliAntigravity: false,
+  cliCodex: false,
+  codexModel: DEFAULT_CODEX_MODEL,
 };
 
 let registry: ProviderKeys = { ...EMPTY_PROVIDER_KEYS };
@@ -56,6 +68,9 @@ export function setProviderKeys(keys: Partial<ProviderKeys>): void {
     openai: (keys.openai ?? registry.openai).trim(),
     anthropic: (keys.anthropic ?? registry.anthropic).trim(),
     anthropicTextModel: normalizeClaudeTextModel(keys.anthropicTextModel ?? registry.anthropicTextModel),
+    cliAntigravity: keys.cliAntigravity ?? registry.cliAntigravity,
+    cliCodex: keys.cliCodex ?? registry.cliCodex,
+    codexModel: (keys.codexModel ?? registry.codexModel).trim() || DEFAULT_CODEX_MODEL,
   };
 }
 
@@ -63,8 +78,16 @@ export function getProviderKeys(): ProviderKeys {
   return { ...registry };
 }
 
+/** API 키 또는 구독 CLI 중 하나라도 쓸 수 있는가 (없으면 설정 모달을 띄운다) */
 export function hasAnyApiKey(keys: ProviderKeys): boolean {
-  return !!(keys.openrouter.trim() || keys.gemini.trim() || keys.openai.trim() || keys.anthropic.trim());
+  return !!(
+    keys.openrouter.trim() ||
+    keys.gemini.trim() ||
+    keys.openai.trim() ||
+    keys.anthropic.trim() ||
+    keys.cliAntigravity ||
+    keys.cliCodex
+  );
 }
 
 /** 앱 상태에 둘 `apiKey` 값: OpenRouter 키 우선, 없고 직접 키만 있으면 표식 */

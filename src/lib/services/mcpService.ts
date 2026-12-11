@@ -6,7 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
  */
 
 /** 지원 클라이언트 식별자 */
-export type McpClientId = 'claude-code' | 'codex' | 'claude-desktop';
+export type McpClientId = 'claude-code' | 'codex' | 'claude-desktop' | 'antigravity';
 
 /** outdated: 등록돼 있으나 경로가 다르거나 설치된 서버가 앱 버전과 달라 갱신이 필요 */
 export type McpRegistrationState = 'not_registered' | 'registered' | 'outdated';

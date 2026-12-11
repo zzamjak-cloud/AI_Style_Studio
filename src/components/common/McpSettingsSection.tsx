@@ -14,7 +14,7 @@ type Notice = { kind: 'ok' | 'error'; text: string } | null;
 
 /**
  * 설정 모달의 "AI 에이전트 연동 (MCP)" 섹션.
- * Claude Code·Codex 등 로컬 에이전트가 StyleStudio 생성 기능을 대량 배치로 쓰도록
+ * Claude Code·Codex·Antigravity 등 로컬 에이전트가 StyleStudio 생성 기능을 대량 배치로 쓰도록
  * ss-mcp 서버를 각 클라이언트 설정 파일에 등록/해제한다.
  * 서버는 사용자 PC 의 Node 20.16+ 로 실행하고, Node 가 없으면 실행 파일을 한 번 내려받는다
  * (앱에 JS 런타임을 번들하지 않아 설치 크기를 지킨다 — wiki/infra/mcp.md "배포 방식").
@@ -142,7 +142,7 @@ export const McpSettingsSection = memo(function McpSettingsSection() {
       {expanded && (
         <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded-lg space-y-3">
           <p className="text-xs text-gray-600 leading-relaxed">
-            로컬에 설치된 Claude Code·Codex 가 StyleStudio 의 세션별 생성 기능(세션 템플릿·그리드·투명 배경·픽셀
+            로컬에 설치된 Claude Code·Codex·Antigravity 가 StyleStudio 의 세션별 생성 기능(세션 템플릿·그리드·투명 배경·픽셀
             정규화·참조 분석)으로 이미지를 <strong>대량 배치 생성</strong>해 파일로 받을 수 있게 합니다. 앱이 꺼져
             있어도 동작하며, 여기 저장된 OpenRouter 키로 과금됩니다(키 자체는 에이전트에게 노출되지 않습니다).
           </p>

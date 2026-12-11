@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **구독 CLI로 생성 (API 키 없이)**: 설정에서 "Antigravity CLI로 생성"을 켜면 Gemini(나노바나나) 모델 이미지를 `agy` 구독으로 생성합니다. 참조 이미지와 비율이 반영되며 장당 30~70초 걸립니다. API 키가 없으면 참조 분석도 CLI로 처리합니다.
+- **Codex CLI 구독 생성 (준비)**: "Codex CLI로 생성"을 켜면 GPT Image 모델을 ChatGPT 구독으로 생성합니다. ChatGPT 구독이 활성인 Codex 로그인에서만 동작합니다.
+- **Antigravity MCP 등록**: 설정 → AI 에이전트 연동에서 Antigravity CLI(`agy`)에도 StyleStudio MCP 서버를 등록할 수 있습니다.
+
 ## [1.5.0] - 2026-12-10
 
 ### Added
