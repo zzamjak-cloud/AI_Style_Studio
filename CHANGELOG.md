@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **빌드 워크플로 갱신**: GitHub Actions(checkout·setup-node v7, Pages 액션)를 Node 24 런타임 버전으로 올리고, 릴리스 빌드의 Node를 22로 올렸습니다.
+
 ## [1.6.0] - 2026-12-11
 
 ### Added
