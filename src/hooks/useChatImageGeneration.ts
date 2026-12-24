@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Session } from '../types/session';
 import { ChatMessage } from '../types/chat';
 import { ReferenceDocument } from '../types/referenceDocument';
+import type { PartialEditRequest } from '../lib/services/partialEditService';
 import { logger } from '../lib/logger';
 import { loadImage } from '../lib/imageStorage';
 import { GEMINI_FLASH_TEXT_MODEL } from '../types/constants';
@@ -30,7 +31,7 @@ interface GenerationResult {
 interface UseChatImageGenerationReturn {
   isGenerating: boolean;
   generationStatus: string;
-  generateFromChat: (userMessage: string, userImages?: string[], userDocuments?: ReferenceDocument[]) => Promise<GenerationResult>;
+  generateFromChat: (userMessage: string, userImages?: string[], userDocuments?: ReferenceDocument[], edit?: PartialEditRequest) => Promise<GenerationResult>;
   summarizeMessages: (messages: ChatMessage[], existingSummary?: string) => Promise<string>;
 }
 
@@ -67,7 +68,8 @@ export function useChatImageGeneration(
   const generateFromChat = useCallback(async (
     userMessage: string,
     userImages?: string[],
-    userDocuments?: ReferenceDocument[]
+    userDocuments?: ReferenceDocument[],
+    edit?: PartialEditRequest
   ): Promise<GenerationResult> => {
     setIsGenerating(true);
     setGenerationStatus('응답 생성 중...');
@@ -80,7 +82,8 @@ export function useChatImageGeneration(
       setGenerationStatus('');
       throw new Error('API 키가 설정되지 않았습니다. 설정에서 키를 입력하세요.');
     }
-    const aspectRatio = settings?.aspectRatio ?? '1:1';
+    // 편집은 원본 비율을 따른다 — 비율이 달라지면 영역 밖을 원본으로 되돌릴 수 없다
+    const aspectRatio = edit?.aspectRatio ?? settings?.aspectRatio ?? '1:1';
     const imageSize = settings?.imageSize ?? '1K';
     const imageQuality = settings?.imageQuality ?? 'medium';
 
@@ -101,7 +104,8 @@ export function useChatImageGeneration(
       (토큰만 늘고 모델에는 "비슷한 그림 두 장"이라는 잡음이 된다).
       저장소에서 복원된 사본은 문자열이 달라 걸러지지 않을 수 있다 — 그건 감수한다.
     */
-    const allImages = Array.from(
+    // 편집은 고른 이미지만 기준으로 삼는다 — 직전 생성 이미지를 끼우면 예전 이미지를 고칠 때 다른 그림이 섞인다
+    const allImages = edit ? edit.references : Array.from(
       new Set([
         ...(latestGenerated ? [latestGenerated] : []),
         ...(userImages ?? []),
@@ -138,6 +142,8 @@ export function useChatImageGeneration(
             resolution: modelDef.provider === 'gemini' ? imageSize : undefined,
             quality: modelDef.provider === 'openai' ? normalizeImageQuality(imageModel, imageQuality) : undefined,
             inputReferences: allImages.length > 0 ? allImages : undefined,
+            mask: edit?.mask,
+            size: edit?.size,
           });
 
           /*
@@ -148,7 +154,8 @@ export function useChatImageGeneration(
           if (settings?.pixelArtMode) {
             setGenerationStatus('픽셀 정규화 중...');
             const rawFormat = detectImageFormat(`data:image/png;base64,${generated.base64}`);
-            const rawDataUrl = `data:image/${rawFormat === 'jpg' ? 'jpeg' : rawFormat};base64,${generated.base64}`;
+            const generatedDataUrl = `data:image/${rawFormat === 'jpg' ? 'jpeg' : rawFormat};base64,${generated.base64}`;
+            const rawDataUrl = edit ? await edit.finish(generatedDataUrl) : generatedDataUrl;
 
             try {
               const pixelated = await pixelateDataUrl(rawDataUrl, {
@@ -185,12 +192,14 @@ export function useChatImageGeneration(
 
           // 내부 표준 JPEG로 통일 (자동 저장/썸네일 파이프라인 호환)
           const jpegBase64 = await convertBase64ToJpeg(generated.base64, generated.mediaType);
+          const jpegDataUrl = `data:image/jpeg;base64,${jpegBase64}`;
+          const finalDataUrl = edit ? await edit.finish(jpegDataUrl) : jpegDataUrl;
 
           setIsGenerating(false);
           setGenerationStatus('');
           return {
             content: '',
-            images: [`data:image/jpeg;base64,${jpegBase64}`],
+            images: [finalDataUrl],
             imageSignatures: [],
             isGeneratedImage: true,
           };

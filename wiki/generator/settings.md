@@ -12,23 +12,22 @@
 
 ## 모델 선택
 
-`availableModels`를 `모델` 라벨과 같은 줄의 **단일 드롭다운**으로 렌더. 부모가 세션에 따라 목록을 갈아 끼운다 — 일반 세션은 `getAvailableImageModels()`(10종), **TILEMAP은 `getTilemapImageModels()`(덕테이프 계열 5종)**. 예전에는 TILEMAP에서 드롭다운 자체를 숨겼지만, 계열 안에서 2.0↔2.5를 비교할 수 있어야 해서 목록을 좁히는 방식으로 바꿨다 → `tilemap/overview.md`.
+`availableModels`를 `모델` 라벨과 같은 줄의 **단일 드롭다운**으로 렌더. 부모가 세션에 따라 목록을 갈아 끼운다 — 일반 세션은 `getAvailableImageModels()`(9종), **TILEMAP은 `getTilemapImageModels()`(덕테이프 계열 4종)**. 예전에는 TILEMAP에서 드롭다운 자체를 숨겼지만, 계열 안에서 티어를 비교할 수 있어야 해서 목록을 좁히는 방식으로 바꿨다 → `tilemap/overview.md`.
 
 | id | 라벨 | provider | 비율 | 해상도 | 품질 | 참조 | n | 투명배경 |
 |----|------|----------|------|--------|------|------|---|---|
-| `openai/gpt-image-2` | 덕테이프 **(기본)** | openai | 8종 | — (1K 고정) | low/medium/high | 16 | 10 | — |
 | `openai/gpt-image-2.5-flare` | 덕테이프 2.5 플레어 | openai | 8종 | — | low/medium/high/xhigh/max | 16 | 10 | ✓ |
 | `openai/gpt-image-2.5-sunburst` | 덕테이프 2.5 선버스트 | openai | 8종 | — | low/medium/high/xhigh/max | 16 | 10 | ✓ |
 | `openai/gpt-image-2.6-flare` | 덕테이프 2.6 플레어 | openai | 8종 | — | low/medium/high/xhigh/max | 16 | 10 | ✓ |
-| `openai/gpt-image-2.6-sunburst` | 덕테이프 2.6 선버스트 | openai | 8종 | — | low/medium/high/xhigh/max | 16 | 10 | ✓ |
+| `openai/gpt-image-2.6-sunburst` | 덕테이프 2.6 선버스트 **(기본)** | openai | 8종 | — | low/medium/high/xhigh/max | 16 | 10 | ✓ |
 | `google/gemini-nano-banana-3` | 나노바나나 3 | gemini | 10종 | 1K/2K/4K | medium | 14 | 1 | — |
 | `google/gemini-nano-banana-2.1` | 나노바나나 2.1 | gemini | 10종 | 1K/2K/4K | medium | 14 | 1 | — |
 | `google/gemini-3-pro-image` | 나노바나나 프로 | gemini | 10종 | 1K/2K/4K | medium | 14 | 1 | — |
 | `google/gemini-3.1-flash-image` | 나노바나나2 | gemini | 10종 | 1K/2K/4K | medium | 14 | 1 | — |
 | `google/gemini-3.1-flash-lite-image` | 나노바나나 2 라이트 | gemini | 10종 | 1K | medium | 14 | 1 | — |
 
-- **10종 모두 `availability: 'available'`** — `ModelAvailability`는 `'available'|'pending'` 두 값뿐이고 현재 카탈로그에 `pending`은 없다. 2.5 두 티어는 여전히 드롭다운에서 사용자가 직접 고를 수 있지만(품질 xhigh/max·투명 배경 지원), 실제 생성 테스트(타일맵 변형)에서 재질 스케일·변형 랜덤성 회귀가 확인돼 기본값에서는 제외됐다 — 근거는 `tilemap/overview.md`.
-- 기본 모델은 `DEFAULT_IMAGE_MODEL`(`openai/gpt-image-2`). v0.8.0에서 나노바나나 프로 → 덕테이프로 바뀐 뒤, 2026-09-12에 잠깐 2.5 선버스트로 옮겼다가 같은 날 되돌렸다.
+- **9종 모두 `availability: 'available'`** — `ModelAvailability`는 `'available'|'pending'` 두 값뿐이고 현재 카탈로그에 `pending`은 없다. 2.5 두 티어는 여전히 드롭다운에서 사용자가 직접 고를 수 있지만(품질 xhigh/max·투명 배경 지원), 실제 생성 테스트(타일맵 변형)에서 재질 스케일·변형 랜덤성 회귀가 확인돼 기본값에서는 제외됐다 — 근거는 `tilemap/overview.md`.
+- 기본 모델은 `DEFAULT_IMAGE_MODEL`(`openai/gpt-image-2.6-sunburst`).
 - **능력치는 전부 `supports`에서 온다.** UI에 모델 ID를 직접 비교하는 조건을 새로 만들지 말 것 — `isOpenAIModel()` / `supports.qualities.length > 1` / `supports.transparentBackground`를 쓴다.
 
 ## 이미지 비율 (aspectRatio)
@@ -43,7 +42,7 @@
 - 1K/2K/4K 버튼. `supportedImageSizes`에 없으면 비활성.
 - 기본값 `IMAGE_GENERATION_DEFAULTS.IMAGE_SIZE`(`1K`).
 - **비용 확인 모달**: 2K/4K 클릭 시 바로 적용하지 않고 확인 모달을 띄운다(`handleImageSizeClick`/`confirmImageSizeChange`). 안내상 2K≈4배, 4K≈16배 비용.
-- Gemini만 `imageSize` 실사용(`imageConfig`). OpenAI(gpt-image-2)는 1K만 지원하며 실제 픽셀은 비율에서 결정.
+- Gemini만 `imageSize` 실사용(`imageConfig`). OpenAI(gpt-image 계열)는 1K만 지원하며 실제 픽셀은 비율에서 결정.
 
 ## 이미지 품질 (imageQuality)
 
@@ -119,9 +118,9 @@
 |------|------|
 | Reference Strength를 올려도 효과 없음 | Gemini API 미지원 — 값이 전달되지 않음(UI 표시만) |
 | 카메라 앵글/렌즈가 안 보임 | 현재 세션 타입이 표시 조건 목록에 없음(`CHARACTER`, `STYLE`, `LOGO`, `UI`, `ICON`, `PIXELART_CHARACTER`, `PIXELART_ICON`) |
-| 품질(low/high) 옵션이 없음 | Gemini 모델은 medium 고정 — gpt-image-2 선택 시에만 노출 |
+| 품질(low/high) 옵션이 없음 | Gemini 모델은 medium 고정 — 덕테이프 계열 선택 시에만 노출 |
 | 2K/4K 눌러도 안 바뀜 | 비용 확인 모달에서 미확인. 확인해야 적용 |
 | seed 고정했는데 모델 체크가 안 뜸 | seed가 있으면 첫 생성이 아니라고 보고 모델 가용성 체크 스킵 |
 | 고급 슬라이더가 안 보임 | v0.6에서 제거됨(OpenRouter 미지원) — 의도된 동작 |
-| 투명 배경 체크박스가 안 보임 | 모델이 `supports.transparentBackground=false`(덕테이프·나노바나나 계열) 이거나 세션이 `TRANSPARENT_BACKGROUND_CAPABLE_SESSIONS` 밖(예: BACKGROUND) — 기본 모델(덕테이프)은 지원하지 않으므로 2.5 계열을 직접 골라야 보인다 |
+| 투명 배경 체크박스가 안 보임 | 모델이 `supports.transparentBackground=false`(나노바나나 계열) 이거나 세션이 `TRANSPARENT_BACKGROUND_CAPABLE_SESSIONS` 밖(예: BACKGROUND) |
 | 모델 바꿨더니 투명 배경 체크가 꺼짐 | 의도된 동작 — 새 모델이 background 미지원이면 자동으로 끈다 |

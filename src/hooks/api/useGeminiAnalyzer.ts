@@ -15,7 +15,7 @@ import {
   ILLUSTRATION_BACKGROUND_ANALYZER_PROMPT,
 } from '../../lib/gemini/analysisPrompt';
 import { ImageAnalysisResult } from '../../types/analysis';
-import { ANALYSIS_MODELS, DEFAULT_ANALYSIS_MODEL } from '../../types/constants';
+import { DEFAULT_ANALYSIS_MODEL, resolveAnalysisModel } from '../../types/constants';
 import { SessionType } from '../../types/session';
 import { IllustrationCharacterAnalysis, BackgroundAnalysisResult } from '../../types/illustration';
 import { logger } from '../../lib/logger';
@@ -35,22 +35,13 @@ interface AnalysisOptions {
 /**
  * 분석 응답 출력 토큰 상한.
  *
- * 분석 모델(Gemini 3.8/3.7 Flash, 3.1 Pro)의 프로바이더 상한은 65,536 이지만
+ * 분석 모델(Gemini 4 Hydrogen, 3.1 Pro)의 프로바이더 상한은 65,536 이지만
  * 실제 분석 JSON 은 수천 토큰이라 상한을 꽉 채울 이유가 없다. 다만 이 모델들은
  * **reasoning 토큰이 이 예산을 함께 소비**하므로(추론 모델), 참조 이미지 14장짜리
  * 다중 이미지 분석처럼 스키마가 큰 요청에서는 기존 8192 가 빠듯했다.
  * 잘린 JSON 은 파싱 실패로 직결되므로 여유를 두고 절반 수준으로 잡는다.
  */
 const ANALYSIS_MAX_TOKENS = 32768;
-
-/** 저장된 (레거시 포함) 분석 모델 ID를 OpenRouter 슬러그로 정규화 */
-function normalizeAnalysisModel(model: string | undefined): string {
-  if (!model) return DEFAULT_ANALYSIS_MODEL;
-  if (ANALYSIS_MODELS.some((m) => m.id === model)) return model;
-  // 레거시 ID (예: 'gemini-3.7-flash') → 'google/' 접두어 부여
-  if (!model.includes('/')) return `google/${model}`;
-  return model;
-}
 
 /** 프롬프트 + 이미지 배열을 chat completions 사용자 메시지 콘텐츠로 변환 */
 function buildVisionContent(prompt: string, imageBase64Array: string[]): ChatContentPart[] {
@@ -146,7 +137,7 @@ export function useGeminiAnalyzer() {
       }
       logger.debug('📋 프롬프트 선택:', promptType);
 
-      const analysisModel = normalizeAnalysisModel(options?.model);
+      const analysisModel = resolveAnalysisModel(options?.model ?? DEFAULT_ANALYSIS_MODEL);
       logger.debug('🌐 분석 모델:', analysisModel);
 
       callbacks.onProgress('이미지를 분석하고 있습니다...');

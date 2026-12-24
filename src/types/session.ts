@@ -40,6 +40,8 @@ export interface GenerationHistoryEntry {
   imageBase64: string; // 생성된 이미지 (Base64)
   settings: GenerationSettings; // 사용된 설정
   isPinned?: boolean; // 즐겨찾기 표시
+  parentId?: string; // 이 이미지를 편집해 만들었다면 원본 항목 ID (편집 이력 트리)
+  editInstruction?: string; // 편집 지시문
   referenceDocumentIds?: string[]; // 참조 문서 ID 목록 (UI 세션 전용)
 }
 

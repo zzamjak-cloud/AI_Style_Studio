@@ -79,15 +79,6 @@ export function hasTransparency(img: RgbaImage): boolean {
   return false;
 }
 
-export function crop(img: RgbaImage, x: number, y: number, width: number, height: number): RgbaImage {
-  const out = new Uint8ClampedArray(width * height * 4);
-  for (let row = 0; row < height; row++) {
-    const srcStart = ((y + row) * img.width + x) * 4;
-    out.set(img.data.subarray(srcStart, srcStart + width * 4), row * width * 4);
-  }
-  return { width, height, data: out };
-}
-
 /** 정수배 최근접 확대 (픽셀아트 표시용 — 소수 배율은 픽셀을 뭉갠다) */
 export function upscaleNearest(img: RgbaImage, scale: number): RgbaImage {
   if (scale <= 1) return img;

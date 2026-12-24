@@ -13,7 +13,7 @@ import type { SessionType } from '../../src/types/session';
 import type { ImageAnalysisResult } from '../../src/types/analysis';
 import { useGeminiAnalyzer } from '../../src/hooks/api/useGeminiAnalyzer';
 import { buildUnifiedPrompt } from '../../src/lib/promptBuilder';
-import { ANALYSIS_MODELS } from '../../src/types/constants';
+import { ANALYSIS_MODELS, resolveAnalysisModel } from '../../src/types/constants';
 
 import { assertWritable, defaultOutputRoot, getApiKey, getSessionStyle, sanitizeName, writeUnique } from './env';
 import { readReferenceFile } from './imageio';
@@ -59,7 +59,7 @@ export async function analyzeToProfile(dataDir: string, input: AnalyzeInput) {
   if (!(ANALYZABLE_SESSION_TYPES as readonly string[]).includes(input.session_type)) {
     throw new Error(`분석할 수 없는 session_type 입니다: ${input.session_type}. 가능: ${ANALYZABLE_SESSION_TYPES.join(', ')}`);
   }
-  const model = input.analysis_model ?? ANALYSIS_MODELS[0].id;
+  const model = resolveAnalysisModel(input.analysis_model ?? ANALYSIS_MODELS[0].id);
 
   let images: string[] = [];
   let referencePaths: string[] = [];

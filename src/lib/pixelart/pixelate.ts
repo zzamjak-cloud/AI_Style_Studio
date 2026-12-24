@@ -405,7 +405,7 @@ export function downsampleToLogical(img: RgbaImage, grid: GridEstimate): RgbaIma
 /**
  * 논리 이미지의 색 히스토그램을 만든다 (불투명 픽셀만).
  */
-function collectColors(img: RgbaImage): WeightedColor[] {
+export function collectColors(img: RgbaImage): WeightedColor[] {
   const map = new Map<number, WeightedColor>();
 
   for (let i = 0; i < img.data.length; i += 4) {
@@ -568,7 +568,7 @@ export function pixelateRgba(img: RgbaImage, options: PixelateOptions = {}): Pix
 /**
  * data URL을 RGBA 이미지로 읽는다.
  */
-function loadRgbaImage(dataUrl: string): Promise<RgbaImage> {
+export function loadRgbaImage(dataUrl: string): Promise<RgbaImage> {
   return new Promise((resolve, reject) => {
     const img = new Image();
 
@@ -596,7 +596,7 @@ function loadRgbaImage(dataUrl: string): Promise<RgbaImage> {
 /**
  * RGBA 이미지를 PNG data URL로 만든다.
  */
-function toDataUrl(img: RgbaImage): string {
+export function toDataUrl(img: RgbaImage): string {
   const canvas = document.createElement('canvas');
   canvas.width = img.width;
   canvas.height = img.height;

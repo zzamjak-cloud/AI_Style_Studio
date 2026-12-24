@@ -4,6 +4,7 @@ import Konva from 'konva';
 import { X, Pencil, Eraser, Undo2, Send, ZoomIn, ZoomOut, Maximize } from 'lucide-react';
 import { AnnotationResult, AnnotationStroke, ANNOTATION_COLORS, ColorRegion, getColorLabel } from '../../../types/annotation';
 import { exportNodeToDataUrl, normalizeMaskToOpenAI } from '../../../lib/utils/annotationExport';
+import { isClosedLoop } from '../../../lib/imageTools/maskedEdit';
 import { logger } from '../../../lib/logger';
 
 interface ImageAnnotatorProps {
@@ -14,16 +15,22 @@ interface ImageAnnotatorProps {
   onSubmit: (result: AnnotationResult) => Promise<void> | void;
 }
 
-const WIDTHS = [2, 4, 8, 16];
+// 논리 좌표계(최대 1280px) 기준 붓 굵기. dot 은 버튼에 그릴 크기
+const WIDTHS = [
+  { width: 8, dot: 4 },
+  { width: 24, dot: 8 },
+  { width: 64, dot: 14 },
+  { width: 128, dot: 20 },
+];
+// 칠 아래 그림이 보이도록 화면과 합성본에서만 반투명하게 한다 (마스크 추출에는 영향 없음)
+const PAINT_OPACITY = 0.5;
 const MAX_CANVAS_DIM = 1280;
 // 줌 배율 한계 (화면 맞춤 크기 기준 상대 배율)
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 
 export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, onSubmit }: ImageAnnotatorProps) {
-  const stageRef = useRef<Konva.Stage>(null);
-  const paintLayerRef = useRef<Konva.Layer>(null);
-  const maskLayerRef = useRef<Konva.Layer>(null);
+  const paintLayerRef = useRef<Konva.Layer | null>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   // stageSize는 논리 좌표계(원본 해상도, 최대 1280 다운스케일). 화면 표시는 viewScale로 별도 배율 적용.
@@ -33,9 +40,10 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
   const [strokes, setStrokes] = useState<AnnotationStroke[]>([]);
   const [tool, setTool] = useState<'pen' | 'eraser'>('pen');
   const [color, setColor] = useState(ANNOTATION_COLORS[0].hex);
-  const [strokeWidth, setStrokeWidth] = useState(WIDTHS[1]);
+  const [strokeWidth, setStrokeWidth] = useState(WIDTHS[1].width);
   const [colorInstructions, setColorInstructions] = useState<Record<string, string>>({});
   const [globalInstructions, setGlobalInstructions] = useState('');
+  const [keepOutside, setKeepOutside] = useState(true);
   const [isDrawing, setIsDrawing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -63,12 +71,20 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
     img.src = src;
   }, [open, imageBase64]);
 
+  const attachPaintLayer = useCallback((layer: Konva.Layer | null) => {
+    paintLayerRef.current = layer;
+    // Konva 의 opacity 속성은 획마다 적용돼 지우개까지 반투명해지므로 CSS 로 준다
+    if (layer) layer.getNativeCanvasElement().style.opacity = String(PAINT_OPACITY);
+  }, []);
+
   // 모달 닫힐 때 상태 초기화
   useEffect(() => {
     if (!open) {
       setStrokes([]);
       setColorInstructions({});
       setGlobalInstructions('');
+      setKeepOutside(true);
+      setTool('pen');
       setIsSubmitting(false);
       setZoom(1);
     }
@@ -135,11 +151,10 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
       const newStroke: AnnotationStroke = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         tool: tool === 'eraser' ? 'eraser' : 'pen',
-        points: [pos.x, pos.y],
+        // 움직이지 않고 누르기만 해도 점이 찍히도록 두 점으로 시작한다
+        points: [pos.x, pos.y, pos.x + 0.01, pos.y],
         color: tool === 'eraser' ? '#000000' : color,
-        strokeWidth: tool === 'eraser' ? strokeWidth * 2 : strokeWidth,
-        // 색상별 지시문 모드에서는 모든 펜 stroke가 잠재적 마스크 영역으로 간주됨 (OpenAI 전용 정밀 편집 시 활용)
-        isMaskingStroke: tool !== 'eraser',
+        strokeWidth,
       };
       setStrokes((s) => [...s, newStroke]);
       setIsDrawing(true);
@@ -163,10 +178,19 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
     [isDrawing]
   );
 
-  const handlePointerUp = useCallback(() => setIsDrawing(false), []);
+  const handlePointerUp = useCallback(() => {
+    if (!isDrawing) return;
+    setIsDrawing(false);
+    // 영역을 둘러싼 획은 안쪽까지 칠한다 — 테두리만 마스크가 되면 정작 바꿀 곳이 빠진다
+    setStrokes((s) => {
+      const last = s[s.length - 1];
+      if (!last || last.tool === 'eraser' || !isClosedLoop(last.points, last.strokeWidth)) return s;
+      return [...s.slice(0, -1), { ...last, closed: true }];
+    });
+  }, [isDrawing]);
 
   const handleSubmit = useCallback(async () => {
-    if (!stageRef.current || !maskLayerRef.current || isSubmitting) return;
+    if (!paintLayerRef.current || !image || isSubmitting) return;
     if (strokes.length === 0 && !globalInstructions.trim() && Object.values(colorInstructions).every((v) => !v?.trim())) {
       alert('색상 표시 후 해당 색상의 지시문을 입력하거나, 공통 지시문을 입력해주세요.');
       return;
@@ -176,32 +200,28 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
       // 스테이지는 viewScale로 축소/확대 표시 중이므로, 역배율 pixelRatio로 논리 해상도(stageSize) 그대로 추출
       const displayWidth = Math.max(1, Math.round(stageSize.width * viewScale));
       const exportRatio = stageSize.width / displayWidth;
-      const compositePng = exportNodeToDataUrl(
-        stageRef.current as unknown as { toDataURL: Konva.Stage['toDataURL'] },
-        { mimeType: 'image/jpeg', quality: 0.85, pixelRatio: exportRatio }
-      );
-      const rawMask = exportNodeToDataUrl(
-        maskLayerRef.current as unknown as { toDataURL: Konva.Layer['toDataURL'] },
+      const paint = exportNodeToDataUrl(
+        paintLayerRef.current as unknown as { toDataURL: Konva.Layer['toDataURL'] },
         { pixelRatio: exportRatio }
       );
-      const maskPng = await normalizeMaskToOpenAI(rawMask);
+      const maskPng = await normalizeMaskToOpenAI(paint);
 
-      // OpenAI 전송용: stage 크기로 다운스케일된 깨끗한 원본
+      // 모델 전송용: stage 크기로 줄인 깨끗한 원본과, 그 위에 칠을 반투명하게 얹은 합성본
       const baseCanvas = document.createElement('canvas');
       baseCanvas.width = stageSize.width;
       baseCanvas.height = stageSize.height;
       const baseCtx = baseCanvas.getContext('2d');
-      let downscaledOriginal: string;
-      if (image && baseCtx) {
-        baseCtx.fillStyle = '#ffffff';
-        baseCtx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
-        baseCtx.drawImage(image, 0, 0, stageSize.width, stageSize.height);
-        downscaledOriginal = baseCanvas.toDataURL('image/jpeg', 0.9);
-      } else {
-        downscaledOriginal = imageBase64.startsWith('data:')
-          ? imageBase64
-          : `data:image/jpeg;base64,${imageBase64}`;
-      }
+      if (!baseCtx) throw new Error('Canvas 2D 컨텍스트 생성 실패');
+      baseCtx.fillStyle = '#ffffff';
+      baseCtx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
+      baseCtx.drawImage(image, 0, 0, stageSize.width, stageSize.height);
+      const downscaledOriginal = baseCanvas.toDataURL('image/jpeg', 0.9);
+      const paintImage = new Image();
+      paintImage.src = paint;
+      await paintImage.decode();
+      baseCtx.globalAlpha = PAINT_OPACITY;
+      baseCtx.drawImage(paintImage, 0, 0, stageSize.width, stageSize.height);
+      const compositePng = baseCanvas.toDataURL('image/jpeg', 0.85);
 
       // 색상별 stroke의 bounding box 계산 → prompt에 영역 좌표 텍스트로 직렬화 (모델에 합성본을 안 주기 위함)
       const boxes: Record<string, { minX: number; minY: number; maxX: number; maxY: number }> = {};
@@ -209,26 +229,29 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
         if (s.tool === 'eraser') continue;
         const c = s.color.toLowerCase();
         let box = boxes[c];
+        const r = s.strokeWidth / 2;
         for (let i = 0; i < s.points.length; i += 2) {
           const x = s.points[i];
           const y = s.points[i + 1];
           if (!box) {
-            box = boxes[c] = { minX: x, minY: y, maxX: x, maxY: y };
+            box = boxes[c] = { minX: x - r, minY: y - r, maxX: x + r, maxY: y + r };
           } else {
-            if (x < box.minX) box.minX = x;
-            if (y < box.minY) box.minY = y;
-            if (x > box.maxX) box.maxX = x;
-            if (y > box.maxY) box.maxY = y;
+            box.minX = Math.min(box.minX, x - r);
+            box.minY = Math.min(box.minY, y - r);
+            box.maxX = Math.max(box.maxX, x + r);
+            box.maxY = Math.max(box.maxY, y + r);
           }
         }
       }
       const colorRegions: Record<string, ColorRegion> = {};
       for (const [c, b] of Object.entries(boxes)) {
+        const x = Math.max(0, Math.min(1, b.minX / stageSize.width));
+        const y = Math.max(0, Math.min(1, b.minY / stageSize.height));
         colorRegions[c] = {
-          x: Math.max(0, Math.min(1, b.minX / stageSize.width)),
-          y: Math.max(0, Math.min(1, b.minY / stageSize.height)),
-          w: Math.max(0, Math.min(1, (b.maxX - b.minX) / stageSize.width)),
-          h: Math.max(0, Math.min(1, (b.maxY - b.minY) / stageSize.height)),
+          x,
+          y,
+          w: Math.max(0, Math.min(1, b.maxX / stageSize.width) - x),
+          h: Math.max(0, Math.min(1, b.maxY / stageSize.height) - y),
         };
       }
 
@@ -238,10 +261,12 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
         textAnnotations: [],
         originalImageRef,
         originalImage: downscaledOriginal,
+        fullImage: image.src,
         colorInstructions,
         usedColors,
         colorRegions,
         globalInstructions: globalInstructions.trim(),
+        keepOutside,
       };
       await onSubmit(result);
       onClose();
@@ -255,8 +280,8 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
     colorInstructions,
     globalInstructions,
     image,
-    imageBase64,
     isSubmitting,
+    keepOutside,
     onClose,
     onSubmit,
     originalImageRef,
@@ -333,13 +358,14 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
             <div>
               <p className="text-xs font-medium text-gray-600 mb-2">굵기</p>
               <div className="grid grid-cols-4 gap-1">
-                {WIDTHS.map((w) => (
+                {WIDTHS.map(({ width, dot }) => (
                   <button
-                    key={w}
-                    onClick={() => setStrokeWidth(w)}
-                    className={`h-7 flex items-center justify-center rounded-md border ${strokeWidth === w ? 'bg-purple-500 text-white border-purple-500' : 'bg-white border-gray-300 text-gray-700'}`}
+                    key={width}
+                    onClick={() => setStrokeWidth(width)}
+                    title={`${width}px`}
+                    className={`h-7 flex items-center justify-center rounded-md border ${strokeWidth === width ? 'bg-purple-500 text-white border-purple-500' : 'bg-white border-gray-300 text-gray-700'}`}
                   >
-                    <span style={{ display: 'inline-block', width: w, height: w, borderRadius: '50%', backgroundColor: 'currentColor' }} />
+                    <span style={{ display: 'inline-block', width: dot, height: dot, borderRadius: '50%', backgroundColor: 'currentColor' }} />
                   </button>
                 ))}
               </div>
@@ -397,7 +423,6 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
                 {image && (
                   <div className="m-auto p-4">
                     <Stage
-                      ref={stageRef}
                       width={Math.max(1, Math.round(stageSize.width * viewScale))}
                       height={Math.max(1, Math.round(stageSize.height * viewScale))}
                       scaleX={viewScale}
@@ -414,35 +439,21 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
                       <Layer listening={false}>
                         <KonvaImage image={image} width={stageSize.width} height={stageSize.height} />
                       </Layer>
-                      <Layer ref={paintLayerRef}>
+                      <Layer ref={attachPaintLayer}>
                         {strokes.map((s) => (
                           <Line
                             key={s.id}
                             points={s.points}
                             stroke={s.color}
                             strokeWidth={s.strokeWidth}
+                            closed={s.closed}
+                            fill={s.closed ? s.color : undefined}
                             lineCap="round"
                             lineJoin="round"
                             tension={0.3}
                             globalCompositeOperation={s.tool === 'eraser' ? 'destination-out' : 'source-over'}
                           />
                         ))}
-                      </Layer>
-                      {/* 마스크 추출용 (OpenAI 정밀 편집 시 활용) */}
-                      <Layer ref={maskLayerRef} opacity={0.0001}>
-                        {strokes
-                          .filter((s) => s.isMaskingStroke)
-                          .map((s) => (
-                            <Line
-                              key={`mask-${s.id}`}
-                              points={s.points}
-                              stroke="#ffffff"
-                              strokeWidth={s.strokeWidth}
-                              lineCap="round"
-                              lineJoin="round"
-                              tension={0.3}
-                            />
-                          ))}
                       </Layer>
                     </Stage>
                   </div>
@@ -453,7 +464,7 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
             <div className="flex-shrink-0 w-72 border-l border-gray-200 p-3 overflow-y-auto bg-white">
               <h4 className="text-xs font-semibold text-gray-700 mb-2">색상별 지시문</h4>
               <p className="text-[11px] text-gray-500 mb-3">
-                캔버스에 사용한 색상에만 지시문을 입력하세요. 색상이 없는 영역은 원본을 유지합니다.
+                바꿀 곳을 색으로 칠하세요. 테두리를 둘러 그리면 안쪽까지 칠해집니다. 칠하지 않고 공통 지시문만 쓰면 전체를 수정합니다.
               </p>
               <div className="space-y-3">
                 {ANNOTATION_COLORS.map((c) => {
@@ -486,6 +497,18 @@ export function ImageAnnotator({ open, imageBase64, originalImageRef, onClose, o
                     </div>
                   );
                 })}
+                <label className="flex items-start gap-2 text-xs text-gray-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={keepOutside}
+                    onChange={(e) => setKeepOutside(e.target.checked)}
+                  />
+                  <span>
+                    칠한 영역 밖은 원본 그대로 유지
+                    <span className="block text-[11px] text-gray-500">바꿀 부분이 칠한 곳보다 커져야 하면 끄거나 더 넓게 칠하세요.</span>
+                  </span>
+                </label>
                 <div className="pt-2 border-t border-gray-200">
                   <p className="text-xs font-medium text-gray-700 mb-1">공통 지시문 (선택)</p>
                   <textarea

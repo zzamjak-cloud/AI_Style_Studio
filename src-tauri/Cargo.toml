@@ -41,6 +41,19 @@ url = "2"
 tokio = { version = "1", features = ["sync"] }
 # CLI 에이전트(구독) 이미지 생성 — 참조·결과 이미지 입출력 → src/cli_agent.rs
 base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+# AI 배경 제거: ONNX Runtime 은 링크하지 않고 내려받은 라이브러리를 동적 로드한다 → src/bg_removal/
+# api-31 은 runtime.rs 의 ORT_VERSION(1.31)과 짝이다
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"] }
+# 래스터 → SVG → src/vectorize.rs
+vtracer = "1"
+
+# ONNX Runtime 압축 해제
+[target.'cfg(target_os = "macos")'.dependencies]
+tar = "0.4"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 # MCP 런타임 다운로드 테스트용 로컬 HTTP 서버 → src/mcp_runtime.rs

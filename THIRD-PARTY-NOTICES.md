@@ -56,6 +56,22 @@ tailwindcss (MIT) · typescript (Apache-2.0) · vite (MIT)
 | tiny_http | MIT OR Apache-2.0 |
 | url | MIT OR Apache-2.0 |
 | tokio | MIT |
+| image | MIT OR Apache-2.0 |
+| ort | MIT OR Apache-2.0 |
+| vtracer | MIT OR Apache-2.0 |
+| tar | MIT OR Apache-2.0 |
+| zip | MIT |
+
+### 실행 중 내려받는 구성 요소 (배포물에 포함되지 않음)
+
+AI 배경 제거를 처음 쓸 때 원 배포처에서 사용자 PC로 받습니다.
+
+| 구성 요소 | 라이선스 |
+|-----------|----------|
+| ONNX Runtime (Microsoft) | MIT |
+| ISNet general-use (xuebinqin/DIS) | Apache-2.0 |
+| ISNet anime (SkyTNT/anime-segmentation) | Apache-2.0 |
+| BiRefNet (ZhengPeng7/BiRefNet) | MIT |
 
 전체 전이 의존성 목록은 `package-lock.json`과 `src-tauri/Cargo.lock`에서 확인할 수 있습니다.
 

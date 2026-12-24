@@ -4,8 +4,8 @@
 
 ## 관련 파일
 - `src/lib/api/openrouter.ts` — OpenRouter 공통 클라이언트. `OPENROUTER_BASE_URL`(`https://openrouter.ai/api/v1`), `openrouterHeaders`(Bearer + `X-OpenRouter-Title`), `chatComplete`(텍스트/비전, `finish_reason` 처리 — `length`/`content_filter` 는 항상 에러), `toImagePart`(data URL→image_url 파트), `generateImageViaOpenRouter`(Image API)
-- `src/lib/api/providerKeys.ts` — 제공사별 키 레지스트리(`setProviderKeys`/`getProviderKeys`), 슬러그→제공사(`providerOfModel`, `anthropic/`→`'anthropic'`)·직접 모델 ID(`toDirectModelId`, 접두사 제거. Anthropic 은 점→하이픈: `anthropic/claude-opus-5.5`→`claude-opus-5-5`). `DirectProvider`(gemini·openai, OpenAI 호환·이미지 가능)와 `KeyedProvider`(+anthropic)를 구분한다 — `directChatEndpoint`/`generateImagesDirect` 는 gemini 가 아니면 OpenAI 로 보내므로 anthropic 을 넘기면 안 된다. 직접 키만 있을 때 앱 `apiKey` 자리에 `DIRECT_KEYS_ONLY_MARKER` 를 넣어 호출부 `!apiKey` 가드를 통과시킨다(Bearer 로 전송되지 않음 — `resolveOpenRouterKey`)
-- `src/lib/api/anthropicClient.ts` — Claude 직접 API(`@anthropic-ai/sdk`, `dangerouslyAllowBrowser` — 앱은 웹뷰 `fetch` 를 쓴다). `chatComplete` 의 chat/completions 메시지를 Messages API 형식으로 변환(system 분리, data URL→base64 image 블록, PNG/JPEG/GIF/WebP 만). `beta.messages.stream().finalMessage()` + `fallbacks: 'default'`(`server-side-fallback-2026-07-01`). `stop_reason` `refusal`→콘텐츠 필터 에러, `max_tokens`→잘림 에러, `APIError`→`API 오류 (status): …`. Haiku 는 서버 측 대체 미지원이라 `fallbacks` 를 보내지 않는다. 텍스트 대체 모델은 설정에서 고른 `ProviderKeys.anthropicTextModel`(`CLAUDE_TEXT_MODELS`: Opus 5.5 기본·Sonnet 5.5·Haiku 5.5, store `anthropic_text_model`, 목록 밖 값은 `normalizeClaudeTextModel` 로 Opus 복귀)
+- `src/lib/api/providerKeys.ts` — 제공사별 키 레지스트리(`setProviderKeys`/`getProviderKeys`), 슬러그→제공사(`providerOfModel`, `anthropic/`→`'anthropic'`)·직접 모델 ID(`toDirectModelId`, 접두사 제거. Anthropic 은 점→하이픈: `anthropic/claude-opus-5.6`→`claude-opus-5-6`). `DirectProvider`(gemini·openai, OpenAI 호환·이미지 가능)와 `KeyedProvider`(+anthropic)를 구분한다 — `directChatEndpoint`/`generateImagesDirect` 는 gemini 가 아니면 OpenAI 로 보내므로 anthropic 을 넘기면 안 된다. 직접 키만 있을 때 앱 `apiKey` 자리에 `DIRECT_KEYS_ONLY_MARKER` 를 넣어 호출부 `!apiKey` 가드를 통과시킨다(Bearer 로 전송되지 않음 — `resolveOpenRouterKey`)
+- `src/lib/api/anthropicClient.ts` — Claude 직접 API(`@anthropic-ai/sdk`, `dangerouslyAllowBrowser` — 앱은 웹뷰 `fetch` 를 쓴다). `chatComplete` 의 chat/completions 메시지를 Messages API 형식으로 변환(system 분리, data URL→base64 image 블록, PNG/JPEG/GIF/WebP 만). `beta.messages.stream().finalMessage()` + `fallbacks: 'default'`(`server-side-fallback-2026-07-01`). `stop_reason` `refusal`→콘텐츠 필터 에러, `max_tokens`→잘림 에러, `APIError`→`API 오류 (status): …`. Haiku 는 서버 측 대체 미지원이라 `fallbacks` 를 보내지 않는다. 텍스트 대체 모델은 설정에서 고른 `ProviderKeys.anthropicTextModel`(`CLAUDE_TEXT_MODELS`: Opus 5.6 기본·Sonnet 5.6·Haiku 5.5, store `anthropic_text_model`, 5.5 저장값은 `normalizeClaudeTextModel` 이 같은 등급 5.6 으로 옮기고 그 밖은 Opus 복귀)
 - `src/lib/api/directProviders.ts` — 직접 API. 텍스트: Gemini OpenAI 호환 레이어(`/v1beta/openai/chat/completions`)·OpenAI `chat/completions`(`max_completion_tokens`). 이미지: Gemini `generateContent`(`responseModalities:['IMAGE']`, `imageConfig`), OpenAI `images/generations`·참조 있으면 `images/edits`(multipart `image[]`). 대체 텍스트 모델 `DIRECT_TEXT_FALLBACK_MODEL`
 - `src/lib/apiErrorHandler.ts` — API 에러 파싱·메시지·로깅. `parseApiError`/`getUserFriendlyErrorMessage`/`handleApiError`/`extractErrorFromResponse`
 - `src/hooks/api/useGeminiTranslator.ts` — 한↔영 번역 훅 (`chatComplete` + Gemini Flash)
@@ -36,7 +36,7 @@ ApiError = { message: string, code?: string | number, status?: number, details?:
 
 ## 번역 (useGeminiTranslator.ts)
 
-이미지 생성 API 는 영어 프롬프트를 쓰지만 사용자는 한국어로 입력할 수 있다. 이 훅이 `GEMINI_FLASH_TEXT_MODEL`(**`google/gemini-3.8-flash`**, OpenRouter chat completions)로 상호 번역한다. 5개 함수 반환:
+이미지 생성 API 는 영어 프롬프트를 쓰지만 사용자는 한국어로 입력할 수 있다. 이 훅이 `GEMINI_FLASH_TEXT_MODEL`(**`google/gemini-4-hydrogen`**, OpenRouter chat completions)로 상호 번역한다. 5개 함수 반환:
 
 | 함수 | 방향 | 용도 |
 |------|------|------|

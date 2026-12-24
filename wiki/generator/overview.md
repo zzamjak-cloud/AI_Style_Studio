@@ -4,9 +4,11 @@
 
 ## 관련 파일
 
-- `src/components/generator/ImageGeneratorPanel.tsx` — 생성기 메인 패널. 통합 상태(`GeneratorState`)·생성 플로우(`handleGenerate`)·자동/수동 저장(`autoSaveImage`/`handleManualSave`)·히스토리 복원(`handleRestoreFromHistory`)·핀 토글(`handleTogglePin`) 소유. 흰 배경 제거 유틸(`removeWhiteBackground`)도 여기 정의(현재 대상 세션 없음).
+- `src/components/generator/ImageGeneratorPanel.tsx` — 생성기 메인 패널. 통합 상태(`GeneratorState`)·생성 플로우(`handleGenerate`)·자동/수동 저장(`autoSaveImage`/`handleManualSave`)·히스토리 복원(`handleRestoreFromHistory`)·핀 토글(`handleTogglePin`) 소유.
 - `src/components/generator/GeneratorSettings.tsx` — 우측 설정 사이드바(프롬프트·생성 버튼·그리드·모델·비율·해상도·품질·카메라·참조). 상세는 [settings.md](./settings.md).
-- `src/components/generator/GeneratorPreview.tsx` — 중앙 결과 표시(로딩/이미지/빈 상태), 줌(fit/actual/%), 다운로드 버튼.
+- `src/components/generator/GeneratorPreview.tsx` — 중앙 결과 표시(로딩/이미지/빈 상태), 줌(fit/actual/%), 다운로드·후처리·부분 수정·편집 이력 버튼.
+- `src/components/generator/EditTreeModal.tsx` — 편집 이력 트리. 상세는 [history.md](./history.md).
+- `src/components/generator/PostProcessModal.tsx` — 후처리 모달. 상세는 [post-process.md](./post-process.md).
 - `src/components/generator/GeneratorHistory.tsx` — 하단 히스토리 그리드(썸네일·핀·복원·삭제·리사이즈). 상세는 [history.md](./history.md).
 - `src/components/generator/ImageUpload.tsx` — 참조 이미지 업로드 표면(Tauri 드래그드롭·파일선택·붙여넣기). 상세는 [image-generation-api.md](./image-generation-api.md).
 - `src/hooks/api/useGeminiImageGenerator.ts` — Gemini `generateContent` 호출(`generateImage`).
@@ -54,7 +56,7 @@ SessionType = BASIC | STYLE | CHARACTER | BACKGROUND | ICON
    - 그 외: 카메라 설정을 basePrompt에 이어 붙이고, 참조 이미지가 없으면(`!hasRefImages`) 분석 통합 프롬프트(`positivePrompt`)도 basePrompt에 포함.
 5. **참조 이미지 수집** — `ILLUSTRATION`은 캐릭터별 최대 `ILLUSTRATION_LIMITS.MAX_IMAGES_PER_CHARACTER`장 + 배경 + 구도 스케치(마지막 reference)를 모아 `resolveStoredImage`로 복원. `CHARACTER` 또는 `useReferenceImages` 시에는 `referenceImages`를 복원.
 6. **API 호출** — provider가 `openai`면 `generateOpenAIImage`, 아니면 `generateImage`(Gemini). 콜백 `onProgress`/`onComplete`/`onError`.
-7. **완료 처리**(`onComplete`) — 응답 base64의 매직 넘버로 실제 포맷을 판별해 data URL을 만든다(예전에는 `image/jpeg`로 하드코딩했다). 대상 세션이면 배경 제거(현재 없음). `setGeneratedImage`·줌 fit 리셋 → 자동 저장 → 히스토리 적립(`onHistoryAdd`).
+7. **완료 처리**(`onComplete`) — 응답 base64의 매직 넘버로 실제 포맷을 판별해 data URL을 만든다(예전에는 `image/jpeg`로 하드코딩했다). `setGeneratedImage`·줌 fit 리셋 → 자동 저장 → 히스토리 적립(`onHistoryAdd`).
 
 ## 생성 화면 레이아웃
 
@@ -76,7 +78,7 @@ SessionType = BASIC | STYLE | CHARACTER | BACKGROUND | ICON
 **매직 넘버**(`iVBORw0KGgo`=PNG, `/9j/`=JPEG, `UklGR`=WebP, `R0lGOD`=GIF)로 포맷을 판별하고,
 저장 경로가 그 결과로 확장자와 다이얼로그 필터를 정한다.
 
-예전에는 `TRANSPARENT_BACKGROUND_SESSION_TYPES` 목록(현재 **빈 배열**)으로 png/jpg를 골랐다.
+예전에는 세션 타입 목록(빈 배열이었고 지금은 삭제됨)으로 png/jpg를 골랐다.
 목록이 비어 있으니 **무엇을 저장하든 `.jpg`** 였고, 저장 코드는 data URL의 base64를 재인코딩
 없이 그대로 쓰므로 **PNG 바이트가 `.jpg` 파일로** 나갔다. 타일맵 합성 시트(투명 PNG)를
 다운로드하면 그렇게 됐다 — 확장자와 헤더가 어긋나면 OS 썸네일러·유니티 임포터가 투명 영역을
@@ -104,5 +106,5 @@ SessionType = BASIC | STYLE | CHARACTER | BACKGROUND | ICON
 | 모델 목록 이상 | `getAvailableImageModels()`는 `availability === 'available'`만 반환(`pending` 제외, 현재 카탈로그엔 없음) — 레거시 ID는 `normalizeImageModelId` 확인 |
 | 참조 이미지를 넣었는데 분석 프롬프트가 안 들어감 | 참조 있으면(`hasRefImages`) 분석 `positivePrompt`를 basePrompt에 넣지 않음(세션 프롬프트가 "참조 복제"를 지시) — 의도 |
 | 한글 프롬프트가 그대로 전송됨 | `containsKorean` 미검출 또는 번역 실패. 번역은 항상 Gemini 키 사용(모델이 OpenAI여도) |
-| 생성 이미지 색이 이상/투명 안 됨 | 기본 경로는 응답을 항상 JPEG로 통일(`convertBase64ToJpeg`, 투명은 흰 배경으로 합성됨). **알파 PNG가 필요하면 투명 배경 토글**(모델이 `supports.transparentBackground`일 때만 노출) — 켜면 JPEG 변환을 건너뛰고 원본 PNG를 그대로 쓴다. `TRANSPARENT_BACKGROUND_SESSION_TYPES`(빈 배열, dead code)와는 별개 경로다 |
+| 생성 이미지 색이 이상/투명 안 됨 | 기본 경로는 응답을 항상 JPEG로 통일(`convertBase64ToJpeg`, 투명은 흰 배경으로 합성됨). **알파 PNG가 필요하면 투명 배경 토글**(모델이 `supports.transparentBackground`일 때만 노출) — 켜면 JPEG 변환을 건너뛰고 원본 PNG를 그대로 쓴다. 모델이 지원하지 않으면 후처리 모달에서 배경을 제거한다 |
 | 저장 폴더가 안 열림 | `getAiGenRoot` 실패 또는 OS opener 권한 문제 |

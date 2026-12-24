@@ -119,7 +119,7 @@ describe('(b) 합성기·내보내기', () => {
     const root = mkdtempSync(join(tmpdir(), 'ss-tilemap-'));
     try {
       const spec: SetSpec = { ...baseSpec, mode: 'ruletile', grid: '8x8', baseTerrain: 'grass', overlayTerrain: 'dirt' };
-      const files = await writeTileset(sheet, spec, join(root, 'set'), { model: 'openai/gpt-image-2' });
+      const files = await writeTileset(sheet, spec, join(root, 'set'), { model: 'openai/gpt-image-2.6-sunburst' });
       expect(files.length).toBe(4 + 64 + 8);
       const dir = join(root, 'set');
       expect(readdirSync(dir).sort()).toEqual(['IMPORT_GUIDE.txt', 'source_sheet.png', 'tiles', 'tileset.json', 'tilesheet.png']);

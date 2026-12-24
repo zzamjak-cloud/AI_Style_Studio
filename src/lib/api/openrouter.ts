@@ -236,10 +236,14 @@ export interface ImageApiRequest {
   resolution?: string;
   /** 'low' | 'medium' | 'high' | 'xhigh' | 'max' — gpt-image 계열 전용 */
   quality?: string;
-  /** 'transparent' | 'opaque' | 'auto' — transparent는 gpt-image-2.5 계열만 지원 */
+  /** 'transparent' | 'opaque' | 'auto' — transparent는 gpt-image-2.5·2.6 계열만 지원 */
   background?: string;
   /** 참조 이미지 data URL 배열 */
   inputReferences?: string[];
+  /** 편집 마스크 PNG(투명=편집) — `usesOpenAIDirect` 일 때만 전달된다. 첫 참조 이미지와 크기가 같아야 한다 */
+  mask?: string;
+  /** 'WxH' — `usesOpenAIDirect` 일 때만 전달되며 aspectRatio 보다 우선한다 */
+  size?: string;
   /**
    * 한 번에 받을 장수 (gpt-image 계열 1~10, Gemini 계열 1 고정 — `supports.maxImagesPerRequest`).
    * 같은 프롬프트로 여러 장이 필요할 때 요청 수를 줄이는 비용 레버다. 생략하면 1장.
@@ -261,6 +265,12 @@ export interface GeneratedImageBatch {
   usage?: Record<string, unknown>;
   /** 응답 id — 과금 조회(`/generation?id=`)에 쓸 수 있다 */
   id?: string;
+}
+
+/** 이 이미지 모델 요청이 OpenAI 직접 API 로 가는가 — 마스크 편집은 이 경로에서만 된다 */
+export function usesOpenAIDirect(model: string): boolean {
+  const keys = getProviderKeys();
+  return providerOfModel(model) === 'openai' && !cliBackendForImageModel(model, keys) && !!keys.openai;
 }
 
 /**

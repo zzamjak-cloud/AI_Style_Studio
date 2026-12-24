@@ -197,28 +197,42 @@ export const PROMPT_LIMITS = {
 // API 관련 상수
 // ============================================
 
-/** 최신 Flash 텍스트/분석 모델 (OpenRouter 슬러그) */
-export const GEMINI_FLASH_TEXT_MODEL = 'google/gemini-3.8-flash';
+/** 번역·요약·분석 기본 모델 (OpenRouter 슬러그). 3.8 Flash 의 후속으로 Google 이 권장하는 모델 */
+export const GEMINI_FLASH_TEXT_MODEL = 'google/gemini-4-hydrogen';
 
 /**
  * 참조 이미지 분석에 사용 가능한 모델 목록 (OpenRouter 슬러그)
- * - flash: 빠르고 저렴, 대부분의 분석에 충분
+ * - hydrogen: 빠르고 저렴, 대부분의 분석에 충분
  * - pro: 추론 깊이가 필요한 다중 이미지·복잡한 구조화 분석용 (고비용)
  * - claude: Anthropic Claude 비전 분석
  */
 export const ANALYSIS_MODELS = [
-  { id: GEMINI_FLASH_TEXT_MODEL, label: 'Gemini 3.8 Flash', description: '최신 Flash · 기본' },
-  { id: 'google/gemini-3.7-flash', label: 'Gemini 3.7 Flash', description: '이전 Flash · 안정' },
+  { id: GEMINI_FLASH_TEXT_MODEL, label: 'Gemini 4 Hydrogen', description: '빠른 분석 · 기본' },
   { id: 'google/gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro', description: '정밀 분석 · 고비용' },
   // Claude: Anthropic 키가 있으면 직접 API, 없으면 OpenRouter 로 호출 (슬러그는 OpenRouter 표기)
-  { id: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5', description: 'Claude 정밀 분석 · 고비용' },
-  { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5', description: 'Claude 균형형' },
+  { id: 'anthropic/claude-opus-5.6', label: 'Claude Opus 5.6', description: 'Claude 정밀 분석 · 고비용' },
+  { id: 'anthropic/claude-sonnet-5.6', label: 'Claude Sonnet 5.6', description: 'Claude 균형형' },
 ] as const;
 
 export type AnalysisModelId = (typeof ANALYSIS_MODELS)[number]['id'];
 
 /** 기본 분석 모델 */
 export const DEFAULT_ANALYSIS_MODEL: AnalysisModelId = GEMINI_FLASH_TEXT_MODEL;
+
+/** 목록에서 빠진 분석 모델 → 같은 등급의 후속. 기본값으로 떨어뜨리면 고른 제공사가 바뀐다 */
+const ANALYSIS_MODEL_SUCCESSOR: Record<string, AnalysisModelId> = {
+  'google/gemini-3.8-flash': 'google/gemini-4-hydrogen',
+  'google/gemini-3.7-flash': 'google/gemini-4-hydrogen',
+  'anthropic/claude-opus-5.5': 'anthropic/claude-opus-5.6',
+  'anthropic/claude-sonnet-5.5': 'anthropic/claude-sonnet-5.6',
+};
+
+/** 저장된(예전 포함) 분석 모델 ID → 현재 슬러그. 모르는 ID 는 그대로 돌려준다 */
+export function resolveAnalysisModel(model: string): string {
+  // 접두어 없는 ID 는 OpenRouter 이전에 저장된 Gemini 값이다
+  const id = model.includes('/') ? model : `google/${model}`;
+  return ANALYSIS_MODEL_SUCCESSOR[id] ?? id;
+}
 
 /**
  * 에러 메시지

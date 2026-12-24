@@ -33,10 +33,7 @@ export async function normalizeMaskToOpenAI(maskDataUrl: string): Promise<string
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D 컨텍스트 생성 실패');
 
-  // 검정 배경
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  // 마스크 stroke를 흰색으로 합성
+  // 배경을 먼저 칠하면 모든 픽셀이 불투명해져 전체가 편집 영역이 된다 — 투명한 채로 둔다
   ctx.drawImage(img, 0, 0);
 
   // alpha 기반으로 binary 마스크 생성

@@ -40,7 +40,9 @@ export interface ImageGenerationParams {
   pixelArtGrid?: PixelArtGridLayout; // 픽셀아트 그리드 레이아웃 (선택)
   referenceDocuments?: ReferenceDocument[]; // 참조 문서 (UI 세션 전용)
   imageModel?: ImageGenerationModel; // 이미지 생성 모델
-  transparentBackground?: boolean; // 알파 PNG로 생성 (gpt-image-2.5 계열만 지원)
+  mask?: string; // 편집 마스크 (OpenAI 직접 API 전용)
+  size?: string; // 'WxH' (OpenAI 직접 API 전용)
+  transparentBackground?: boolean; // 알파 PNG로 생성 (gpt-image-2.5·2.6 계열만 지원)
   /**
    * 호출부가 이미 `buildPromptForSession` 으로 완성한 프롬프트인지.
    * true 면 세션 템플릿을 다시 씌우지 않는다 — 두 번 감싸면 템플릿이 중첩되고(픽셀 규칙·AVOID 중복),
@@ -56,7 +58,7 @@ export interface GenerationCallbacks {
 }
 
 // PNG 응답을 내부 표준 JPEG로 통일 (저장 용량 절감 + 기존 저장/썸네일 파이프라인 유지).
-// 투명 배경이 필요한 세션은 이후 단계(removeWhiteBackground)에서 흰색을 다시 걷어낸다.
+// 투명 배경이 필요하면 후처리 모달(PostProcessModal)에서 배경을 걷어낸다.
 export async function convertBase64ToJpeg(base64: string, sourceMime: string): Promise<string> {
   const sourceDataUrl = `data:${sourceMime};base64,${base64}`;
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -239,6 +241,8 @@ export function useImageGenerator() {
         quality: modelDef.provider === 'openai' ? normalizeImageQuality(modelId, params.quality) : undefined,
         background: wantsTransparent ? 'transparent' : undefined,
         inputReferences,
+        mask: params.mask,
+        size: params.size,
       });
     } catch (error) {
       // "API 오류 (status): body" 형식에서 status 추출 후 사용자 메시지로 변환

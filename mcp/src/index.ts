@@ -19,7 +19,7 @@ import { basename, dirname, extname, resolve } from 'node:path';
 import { z } from 'zod';
 
 import appPackage from '../../package.json';
-import { getTilemapImageModels, IMAGE_MODELS, type ImageModelDefinition } from '../../src/hooks/api/imageModels';
+import { DEFAULT_IMAGE_MODEL, getTilemapImageModels, IMAGE_MODELS, type ImageModelDefinition } from '../../src/hooks/api/imageModels';
 import { TILEMAP_EDGE_STYLES } from '../../src/lib/tilemap/edgeStyles';
 import { CAMERA_ANGLES } from '../../src/types/cameraAngle';
 import { CAMERA_LENSES } from '../../src/types/cameraLens';
@@ -148,7 +148,7 @@ server.registerTool(
   () =>
     guarded(() => ({
       image_models: IMAGE_MODELS.filter((m) => m.availability === 'available').map(describeModel),
-      default_model: 'openai/gpt-image-2',
+      default_model: DEFAULT_IMAGE_MODEL,
       analysis_models: ANALYSIS_MODELS.map((m) => ({ id: m.id, label: m.label, description: m.description })),
       generator_session_types: GENERATOR_SESSION_TYPES.map((t) => ({
         type: t,
@@ -206,7 +206,7 @@ server.registerTool(
       session_type: z.enum(ANALYZABLE_SESSION_TYPES).describe('분석 프롬프트를 고를 세션 타입'),
       image_paths: z.array(z.string()).optional().describe('참조 이미지 파일 경로 (png/jpg/webp, 최대 14장)'),
       session_id: z.string().optional().describe('기존 세션의 참조 이미지를 분석할 때'),
-      analysis_model: z.string().optional().describe('분석 모델 (기본 google/gemini-3.8-flash)'),
+      analysis_model: z.string().optional().describe('분석 모델 (기본 ' + ANALYSIS_MODELS[0].id + ')'),
       name: z.string().optional().describe('프로필 이름'),
       save_path: z.string().optional().describe('저장 경로 (.json 절대 경로, 기본 ~/Downloads/AI_Gen/MCP/styles/<name>.json)'),
       refine_profile_path: z.string().optional().describe('기존 프로필을 다듬는 분석 강화 모드'),
@@ -251,7 +251,7 @@ server.registerTool(
         .object({
           ...modelOptionsSchema,
           max_grid: gridEnum.optional().describe('items 묶음 그리드 상한 (기본 4x4)'),
-          transparent_background: z.boolean().optional().describe('알파 PNG (gpt-image-2.5 계열 + 흰 배경 세션만)'),
+          transparent_background: z.boolean().optional().describe('알파 PNG (gpt-image-2.5·2.6 계열 + 흰 배경 세션만)'),
           camera_angle: z.string().optional(),
           camera_lens: z.string().optional(),
           negative_prompt: z.string().optional(),

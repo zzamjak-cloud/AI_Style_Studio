@@ -30,6 +30,7 @@ import {
   ANALYSIS_MODELS,
   DEFAULT_ANALYSIS_MODEL,
   AnalysisModelId,
+  resolveAnalysisModel,
 } from './types/constants';
 import { SettingsModal } from './components/common/SettingsModal';
 import { NewSessionModal } from './components/common/NewSessionModal';
@@ -166,9 +167,9 @@ function App() {
   const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
 
-  // 분석에 사용할 모델 (localStorage 유지 · 레거시/미지원 ID는 기본값으로 폴백)
+  // 분석에 사용할 모델 (localStorage 유지 · 빠진 모델은 후속으로, 미지원 ID는 기본값으로)
   const [analysisModel, setAnalysisModel] = useState<AnalysisModelId>(() => {
-    const stored = localStorage.getItem('analysisModel');
+    const stored = resolveAnalysisModel(localStorage.getItem('analysisModel') ?? DEFAULT_ANALYSIS_MODEL);
     return ANALYSIS_MODELS.some((m) => m.id === stored)
       ? (stored as AnalysisModelId)
       : DEFAULT_ANALYSIS_MODEL;

@@ -605,7 +605,7 @@ function GeneratorSettingsComponent({
             </div>
             {sessionType === 'TILEMAP' && (
               <p className="text-xs text-gray-500 mt-1">
-                타일맵은 레이아웃 준수가 중요해 덕테이프 계열만 제공합니다. 검증된 값은 덕테이프이며,
+                타일맵은 레이아웃 준수가 중요해 덕테이프 계열만 제공합니다. 기본값은 2.6 선버스트이며,
                 2.5 계열은 재질 스케일·변형 랜덤성이 떨어질 수 있습니다.
               </p>
             )}

@@ -1,6 +1,6 @@
 # 분석 프롬프트·API·비교
 
-Gemini Vision 에 넘길 **분석 프롬프트 생성**(`analysisPrompt.ts`), **API 호출·응답 파싱**(`useGeminiAnalyzer.ts`), **이전↔현재 분석 비교**(`analysisComparator.ts`) 세 축을 다룬다. 프롬프트는 세션 타입별 10종이며 각자 다른 JSON 스키마를 지시하는 **문자열 상수/팩토리**다. 호출은 `fetch` 로 선택된 분석 모델(기본 `gemini-3.8-flash`)의 `generateContent` 를 직접 때리고, 응답 텍스트에서 JSON 을 관대하게 추출·검증한다. 비교기는 편집·재분석 후 어느 섹션이 바뀌었는지 해시로 판정해 불필요한 저장/후처리를 스킵한다.
+Gemini Vision 에 넘길 **분석 프롬프트 생성**(`analysisPrompt.ts`), **API 호출·응답 파싱**(`useGeminiAnalyzer.ts`), **이전↔현재 분석 비교**(`analysisComparator.ts`) 세 축을 다룬다. 프롬프트는 세션 타입별 10종이며 각자 다른 JSON 스키마를 지시하는 **문자열 상수/팩토리**다. 호출은 `fetch` 로 선택된 분석 모델(기본 `gemini-4-hydrogen`)의 `generateContent` 를 직접 때리고, 응답 텍스트에서 JSON 을 관대하게 추출·검증한다. 비교기는 편집·재분석 후 어느 섹션이 바뀌었는지 해시로 판정해 불필요한 저장/후처리를 스킵한다.
 
 ## 관련 파일
 
@@ -37,13 +37,13 @@ Gemini Vision 에 넘길 **분석 프롬프트 생성**(`analysisPrompt.ts`), **
 1. **검증**: apiKey trim·비어있음 체크(`AIza` 접두 경고 로그만), 이미지 배열 비어있음 체크(`:38`~`51`).
 2. **이미지 변환**: 각 base64 → data URL prefix 제거 + MIME 추출 → `{inline_data:{mime_type,data}}`(`:59`~`75`).
 3. **프롬프트 선택**(우선순위, `:83`~`119`): `LOGO` → `UI` → `BACKGROUND` → `PIXELART_BACKGROUND` → `PIXELART_CHARACTER`/`PIXELART_ICON` → `options.previousAnalysis`(강화) → 이미지 2장↑(MULTI) → 1장(STYLE). **전용 타입 체크가 강화 모드보다 앞선다**.
-4. **호출**: OpenRouter `chatComplete`(`POST /api/v1/chat/completions`). `analysisModel = normalizeAnalysisModel(options.model)`(레거시 ID는 `google/` 접두어 부여), 기본값은 `google/gemini-3.8-flash`. 메시지 content `[{type:'text'}, ...image_url 파트]`, `max_tokens: 32768`(`ANALYSIS_MAX_TOKENS`).
+4. **호출**: OpenRouter `chatComplete`(`POST /api/v1/chat/completions`). `analysisModel = resolveAnalysisModel(options.model)`(레거시 ID는 `google/` 접두어 부여, 빠진 모델은 후속으로 이동), 기본값은 `google/gemini-4-hydrogen`. 메시지 content `[{type:'text'}, ...image_url 파트]`, `max_tokens: 32768`(`ANALYSIS_MAX_TOKENS`).
 5. **finishReason 분기**(`:189`~`217`): `SAFETY`/`RECITATION`/`MAX_TOKENS`/`OTHER`/`BLOCKLIST` 각각 한국어 에러 throw. `STOP` 아니면 경고만.
 6. **JSON 추출·클린업**(`:246`~`290`): ① ```` ```json ```` / ```` ``` ```` 코드블록 벗기기 → ② 첫 `{`~마지막 `}` 슬라이스 → ③ trailing comma 제거(`/,(\s*[}\]])/g`) → ④ `JSON.parse`. 실패 시 에러 위치 주변 로그 후 throw.
 7. **결과 검증**(`:319`~`363`): `style`/`character`/`composition` 존재 + `negative_prompt !== undefined` 필수. 캐릭터 신규 필드(`body_proportions`/`limb_proportions`/`torso_shape`/`hand_style`/`feet_style`) 누락 시 `'not specified'` 기본값 채움.
 8. **콜백**: 성공 `onComplete(result)`, 실패 `onError(Error)`. 진행 메시지 `onProgress`.
 
-- 모델 목록은 `types/constants.ts`의 `ANALYSIS_MODELS`(Gemini 3종 + **Claude Opus 5.5·Sonnet 5.5** — 슬러그는 OpenRouter 표기 `anthropic/claude-*-5.5`, Anthropic 키가 있으면 `anthropicClient.ts` 직접 호출 → `wiki/api/overview.md`), 기본값은 `DEFAULT_ANALYSIS_MODEL`(`gemini-3.8-flash`). API 키는 URL 쿼리스트링으로 전달, 로그에선 마스킹.
+- 모델 목록은 `types/constants.ts`의 `ANALYSIS_MODELS`(Gemini 2종 + **Claude Opus 5.6·Sonnet 5.6** — 슬러그는 OpenRouter 표기 `anthropic/claude-*-5.6`, Anthropic 키가 있으면 `anthropicClient.ts` 직접 호출 → `wiki/api/overview.md`), 기본값은 `DEFAULT_ANALYSIS_MODEL`(`gemini-4-hydrogen`). API 키는 URL 쿼리스트링으로 전달, 로그에선 마스킹.
 - `analyzeIllustrationCharacter`(`:379`)·`analyzeIllustrationBackground`(`:479`)는 같은 패턴의 축약판(파싱 클린업 동일, finishReason 은 SAFETY 만 체크). 반환은 `{analysis, negativePrompt}`.
 
 ## 분석 비교 (`analysisComparator.ts`)

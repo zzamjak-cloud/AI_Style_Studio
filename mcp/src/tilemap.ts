@@ -503,7 +503,7 @@ export const registerTilemapTool: RegisterTool = (server, ctx) => {
         'mode=ruletile: 베이스/오버레이 지형 전환 Rule Tile (8x8 고정 = blob 47종 + 변형 17 + 베이스 타일 8장). 지형을 비우면 그쪽은 투명.',
         '세트 폴더마다 tilesheet.png, tiles/tile_NN.png, (룰타일) tiles/tile_base*.png, IMPORT_GUIDE.txt, tileset.json(슬롯별 파일·signature·유니티 3x3 규칙), source_sheet 를 쓴다.',
         '화풍은 style 로 — ss_analyze session_type=TILEMAP 프로필의 tilemap_specific 이 프롬프트 스타일 스펙으로 들어간다.',
-        '모델은 덕테이프 계열(openai/gpt-image-*)만, 기본 openai/gpt-image-2 · 품질 medium. dry_run=true 면 API 호출 없이 계획·견적만.',
+        '모델은 덕테이프 계열(openai/gpt-image-*)만, 기본 openai/gpt-image-2.6-sunburst · 품질 medium. dry_run=true 면 API 호출 없이 계획·견적만.',
       ].join(' '),
       inputSchema: {
         style: styleSchema,

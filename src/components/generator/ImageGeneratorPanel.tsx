@@ -46,6 +46,12 @@ import { exportTilemapForUnity } from '../../lib/tilemap/tilemapExporter';
 import { detectImageFormat, getImageSaveFormat } from '../../lib/utils/imageDataUrl';
 import { GeneratorSettings } from './GeneratorSettings';
 import { GeneratorPreview } from './GeneratorPreview';
+import { PostProcessModal } from './PostProcessModal';
+import { EditTreeModal } from './EditTreeModal';
+import { ImageAnnotator } from '../chat/annotation/ImageAnnotator';
+import { buildPartialEdit } from '../../lib/services/partialEditService';
+import { collectEditTreeIds } from '../../lib/editTree';
+import { summarizeInstructions, type AnnotationResult } from '../../types/annotation';
 import { GeneratorHistory } from './GeneratorHistory';
 import { TilemapResultView } from '../tilemap/TilemapResultView';
 import {
@@ -64,288 +70,6 @@ import {
   IMAGE_GENERATION_DEFAULTS,
   HISTORY_PANEL,
 } from '../../types/constants';
-
-// 흰색 배경 제거 대상 세션 타입 (없음 - 모든 타입 JPG 저장)
-const TRANSPARENT_BACKGROUND_SESSION_TYPES: SessionType[] = [];
-
-/**
- * 이미지에서 흰색/밝은 배경을 투명하게 변환 (Flood Fill + Defringe 알고리즘)
- * 이미지 가장자리에서 시작하여 연결된 흰색 영역만 제거합니다.
- * 캐릭터 내부의 흰색(눈 하이라이트, 빛 반사 등)은 보존됩니다.
- * Defringe 처리로 외곽의 화이트 매트(white matte)를 제거합니다.
- *
- * @param imageDataUrl - Base64 이미지 Data URL
- * @param threshold - 흰색으로 간주할 RGB 임계값 (기본 240)
- * @returns 투명 배경이 적용된 PNG Data URL
- */
-async function removeWhiteBackground(imageDataUrl: string, threshold: number = 240): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        // Canvas 생성
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-
-        if (!ctx) {
-          reject(new Error('Canvas 2D context를 생성할 수 없습니다'));
-          return;
-        }
-
-        // 이미지 그리기
-        ctx.drawImage(img, 0, 0);
-
-        // 픽셀 데이터 가져오기
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const data = imageData.data;
-        const width = canvas.width;
-        const height = canvas.height;
-
-        // 픽셀이 흰색인지 확인하는 함수
-        const isWhitePixel = (index: number): boolean => {
-          const r = data[index];
-          const g = data[index + 1];
-          const b = data[index + 2];
-          return r > threshold && g > threshold && b > threshold;
-        };
-
-        // 좌표를 1차원 인덱스로 변환
-        const getIndex = (x: number, y: number): number => (y * width + x) * 4;
-
-        // 방문 여부 추적 (투명하게 만들 픽셀)
-        const toMakeTransparent = new Set<number>();
-
-        // BFS (Breadth-First Search)를 사용한 Flood Fill
-        // 이미지 가장자리의 모든 흰색 픽셀에서 시작
-        const queue: [number, number][] = [];
-        const visited = new Set<string>();
-
-        // 가장자리 픽셀들을 시작점으로 추가
-        // 상단 및 하단 가장자리
-        for (let x = 0; x < width; x++) {
-          if (isWhitePixel(getIndex(x, 0))) {
-            queue.push([x, 0]);
-            visited.add(`${x},0`);
-          }
-          if (isWhitePixel(getIndex(x, height - 1))) {
-            queue.push([x, height - 1]);
-            visited.add(`${x},${height - 1}`);
-          }
-        }
-        // 좌측 및 우측 가장자리
-        for (let y = 1; y < height - 1; y++) {
-          if (isWhitePixel(getIndex(0, y))) {
-            queue.push([0, y]);
-            visited.add(`0,${y}`);
-          }
-          if (isWhitePixel(getIndex(width - 1, y))) {
-            queue.push([width - 1, y]);
-            visited.add(`${width - 1},${y}`);
-          }
-        }
-
-        // BFS 실행
-        const directions = [
-          [-1, 0], [1, 0], [0, -1], [0, 1], // 상하좌우
-          [-1, -1], [-1, 1], [1, -1], [1, 1] // 대각선 (더 정밀한 경계 처리)
-        ];
-
-        while (queue.length > 0) {
-          const [x, y] = queue.shift()!;
-          const index = getIndex(x, y);
-
-          // 이 픽셀을 투명하게 만들 목록에 추가
-          toMakeTransparent.add(index);
-
-          // 인접 픽셀 확인
-          for (const [dx, dy] of directions) {
-            const nx = x + dx;
-            const ny = y + dy;
-            const key = `${nx},${ny}`;
-
-            // 범위 체크
-            if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
-            // 이미 방문한 픽셀 건너뛰기
-            if (visited.has(key)) continue;
-
-            const nIndex = getIndex(nx, ny);
-
-            // 흰색 픽셀이면 큐에 추가
-            if (isWhitePixel(nIndex)) {
-              visited.add(key);
-              queue.push([nx, ny]);
-            }
-          }
-        }
-
-        // 1단계: 연결된 흰색 배경 픽셀을 투명하게 처리
-        for (const index of toMakeTransparent) {
-          data[index + 3] = 0; // Alpha를 0으로 설정 (완전 투명)
-        }
-
-        // 2단계: 거리 맵 생성 (각 픽셀이 투명 영역에서 얼마나 떨어져 있는지)
-        const distanceMap = new Map<number, number>(); // index -> distance
-
-        // BFS로 거리 계산 (투명 영역에서 시작)
-        const distanceQueue: [number, number, number][] = []; // [x, y, distance]
-        const distanceVisited = new Set<string>();
-
-        // 투명 영역과 인접한 불투명 픽셀을 시작점으로
-        for (const transparentIndex of toMakeTransparent) {
-          const pixelIndex = transparentIndex / 4;
-          const x = pixelIndex % width;
-          const y = Math.floor(pixelIndex / width);
-
-          for (const [dx, dy] of directions) {
-            const nx = x + dx;
-            const ny = y + dy;
-            const key = `${nx},${ny}`;
-
-            if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
-            if (distanceVisited.has(key)) continue;
-
-            const nIndex = getIndex(nx, ny);
-            if (data[nIndex + 3] > 0 && !toMakeTransparent.has(nIndex)) {
-              distanceVisited.add(key);
-              distanceQueue.push([nx, ny, 1]);
-              distanceMap.set(nIndex, 1);
-            }
-          }
-        }
-
-        // 거리 전파 (feather 범위만큼)
-        const featherRadius = 6; // Feather 반경 (픽셀)
-        while (distanceQueue.length > 0) {
-          const [x, y, dist] = distanceQueue.shift()!;
-
-          if (dist >= featherRadius) continue;
-
-          for (const [dx, dy] of directions.slice(0, 4)) { // 4방향
-            const nx = x + dx;
-            const ny = y + dy;
-            const key = `${nx},${ny}`;
-
-            if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
-            if (distanceVisited.has(key)) continue;
-
-            const nIndex = getIndex(nx, ny);
-            if (data[nIndex + 3] > 0 && !toMakeTransparent.has(nIndex)) {
-              distanceVisited.add(key);
-              distanceQueue.push([nx, ny, dist + 1]);
-              distanceMap.set(nIndex, dist + 1);
-            }
-          }
-        }
-
-        // 3단계: Defringe + Feather 처리
-        for (const [index, distance] of distanceMap) {
-          const r = data[index];
-          const g = data[index + 1];
-          const b = data[index + 2];
-          const a = data[index + 3];
-
-          if (a === 0) continue;
-
-          // 흰색 성분 계산
-          const minRGB = Math.min(r, g, b);
-          const whiteness = minRGB / 255;
-          const brightness = (r + g + b) / 3 / 255;
-
-          // 거리에 따른 처리 강도 (가까울수록 강하게)
-          const distanceFactor = 1 - (distance - 1) / featherRadius;
-
-          // === 흰색 매트 제거 (Defringe) ===
-          if (whiteness > 0.3) {
-            // 흰색 성분 제거 강도 (거리와 밝기에 비례)
-            const removalStrength = distanceFactor * Math.min(1, whiteness * 1.5);
-            const whiteToRemove = minRGB * removalStrength * 0.9;
-
-            data[index] = Math.max(0, Math.round(r - whiteToRemove));
-            data[index + 1] = Math.max(0, Math.round(g - whiteToRemove));
-            data[index + 2] = Math.max(0, Math.round(b - whiteToRemove));
-          }
-
-          // === Feather 효과 (부드러운 투명 경계) ===
-          if (distance === 1) {
-            // 가장 바깥쪽 (1픽셀): 매우 강한 투명 처리
-            if (brightness > 0.6) {
-              data[index + 3] = Math.round(a * 0.05); // 거의 완전 투명
-            } else if (brightness > 0.4) {
-              data[index + 3] = Math.round(a * 0.15);
-            } else {
-              data[index + 3] = Math.round(a * 0.35);
-            }
-          } else if (distance === 2) {
-            // 2번째 픽셀: 강한 투명 처리
-            if (brightness > 0.6) {
-              data[index + 3] = Math.round(a * 0.2);
-            } else if (brightness > 0.4) {
-              data[index + 3] = Math.round(a * 0.4);
-            } else {
-              data[index + 3] = Math.round(a * 0.6);
-            }
-          } else if (distance === 3) {
-            // 3번째 픽셀: 중간 투명 처리
-            if (brightness > 0.6) {
-              data[index + 3] = Math.round(a * 0.5);
-            } else if (brightness > 0.4) {
-              data[index + 3] = Math.round(a * 0.7);
-            } else {
-              data[index + 3] = Math.round(a * 0.85);
-            }
-          } else if (distance === 4) {
-            // 4번째 픽셀: 약한 투명 처리
-            if (brightness > 0.6) {
-              data[index + 3] = Math.round(a * 0.75);
-            } else {
-              data[index + 3] = Math.round(a * 0.9);
-            }
-          } else if (distance === 5) {
-            // 5번째 픽셀: 미세한 투명 처리
-            if (brightness > 0.6) {
-              data[index + 3] = Math.round(a * 0.9);
-            }
-          }
-          // distance >= 6: 원본 유지
-        }
-
-        // 4단계: 추가 경계 정리 (아직 남은 밝은 외곽 픽셀 처리)
-        for (const [index, distance] of distanceMap) {
-          if (distance !== 1) continue;
-
-          const r = data[index];
-          const g = data[index + 1];
-          const b = data[index + 2];
-          const a = data[index + 3];
-
-          // 이미 투명해진 픽셀 건너뛰기
-          if (a < 50) continue;
-
-          // 아직 밝은 픽셀이면 추가 처리
-          const brightness = (r + g + b) / 3;
-          if (brightness > 180) {
-            data[index + 3] = Math.round(a * 0.3);
-          }
-        }
-
-        // 수정된 데이터 적용
-        ctx.putImageData(imageData, 0, 0);
-
-        // PNG로 변환 (투명도 지원)
-        const pngDataUrl = canvas.toDataURL('image/png');
-        resolve(pngDataUrl);
-      } catch (error) {
-        reject(error);
-      }
-    };
-    img.onerror = () => {
-      reject(new Error('이미지 로드에 실패했습니다'));
-    };
-    img.src = imageDataUrl;
-  });
-}
 
 interface ImageGeneratorPanelProps {
   apiKey: string;
@@ -457,7 +181,7 @@ export function ImageGeneratorPanel({
     showPathTooltip: false,
     showHelp: false,
     historyHeight: HISTORY_PANEL.DEFAULT_HEIGHT,
-    // TILEMAP은 덕테이프(gpt-image-2) 고정 — 나노바나나 계열은 머티리얼 시트 레이아웃을
+    // TILEMAP은 덕테이프 계열만 — 나노바나나 계열은 머티리얼 시트 레이아웃을
     // 제대로 지키지 못해 정상적인 타일 세트가 나오지 않는다
     imageModel: sessionType === 'TILEMAP' ? TILEMAP_FIXED_IMAGE_MODEL : DEFAULT_IMAGE_MODEL,
     imageQuality: 'medium',
@@ -475,7 +199,15 @@ export function ImageGeneratorPanel({
   */
   const [conceptSketch, setConceptSketch] = useState<ConceptSketch | null>(null);
   const [showSketchPanel, setShowSketchPanel] = useState(false);
+  const [showPostProcess, setShowPostProcess] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
+  /** 미리보기에 띄운 이미지의 히스토리 ID — 다음 편집의 부모가 된다 */
+  const [currentEntryId, setCurrentEntryId] = useState<string | null>(null);
+  /** 편집 이력 창을 연 항목 (null = 닫힘) */
+  const [editTreeEntryId, setEditTreeEntryId] = useState<string | null>(null);
+  const editTreeIds = useMemo(() => collectEditTreeIds(generationHistory), [generationHistory]);
   const canUseSketch = isSketchEnabledSession(sessionType);
+  const isPixelArtSession = sessionType.startsWith('PIXELART_');
 
   // 상태 업데이트 헬퍼 함수 (useCallback으로 안정화하여 자식 메모이제이션 유지)
   const updateState = useCallback((updates: Partial<GeneratorState>) => {
@@ -585,7 +317,7 @@ export function ImageGeneratorPanel({
   }, [showZoomMenu]);
 
   // TILEMAP은 덕테이프 계열 안에서만 고를 수 있다 — 히스토리 복원 등으로 나노바나나 계열이
-  // 들어오면 검증된 기본값으로 되돌린다. 계열 안(2.0 ↔ 2.5)의 선택은 사용자 몫이라 건드리지 않는다.
+  // 들어오면 기본값으로 되돌린다. 계열 안의 선택은 사용자 몫이라 건드리지 않는다.
   useEffect(() => {
     if (sessionType === 'TILEMAP' && !isTilemapCompatibleModel(imageModel)) {
       updateState({ imageModel: TILEMAP_FIXED_IMAGE_MODEL });
@@ -653,7 +385,6 @@ export function ImageGeneratorPanel({
 
     const isRuletile = sessionType === 'TILEMAP' && tilemapMode === 'ruletile';
     // 픽셀 정규화는 픽셀아트 세션에만 적용한다 — 일반 세션 결과를 블록화하면 그림이 망가진다
-    const isPixelArtSession = sessionType.startsWith('PIXELART_');
     // 지형을 비우면 그 지형은 투명으로 합성된다(어떤 바닥에도 얹는 길 타일).
     // 다만 **둘 다** 비면 아웃라인 말고는 아무것도 남지 않으므로 막는다.
     if (isRuletile && !tilemapBaseTerrain.trim() && !tilemapOverlayTerrain.trim()) {
@@ -665,6 +396,7 @@ export function ImageGeneratorPanel({
     setLastAutoExportFolder(null);
     setProgressMessage('이미지 생성 준비 중...');
     setGeneratedImage(null);
+    setCurrentEntryId(null);
 
     try {
       // 1단계: 한국어 프롬프트를 영어로 번역
@@ -822,45 +554,9 @@ export function ImageGeneratorPanel({
             const rawFormat = detectImageFormat(`data:image/png;base64,${imageBase64}`);
             let dataUrl = `data:image/${rawFormat === 'jpg' ? 'jpeg' : rawFormat};base64,${imageBase64}`;
 
-            // 흰색 배경 제거 대상 세션 타입인지 확인
-            const shouldRemoveBackground = TRANSPARENT_BACKGROUND_SESSION_TYPES.includes(sessionType);
-
-            if (shouldRemoveBackground) {
-              setProgressMessage('배경 제거 중...');
-              logger.debug('🎨 흰색 배경 제거 시작...');
-              try {
-                dataUrl = await removeWhiteBackground(dataUrl, 240);
-                logger.debug('✅ 배경 제거 완료');
-              } catch (bgError) {
-                logger.error('❌ 배경 제거 실패:', bgError);
-                // 배경 제거 실패해도 원본 이미지 사용
-              }
-            }
-
-            // 픽셀 정규화 — AI 원본은 픽셀 격자에 정렬돼 있지 않다(경계 흐림·블록 내부 색 흔들림).
-            // 격자를 찾아 논리 해상도로 재구성한 뒤 정수배 Nearest-Neighbor로 되돌린다.
-            //
-            // 주의: 표시·자동저장·히스토리 모두 이 정규화 결과를 쓴다(WYSIWYG). AI 원본은
-            // 보존되지 않는다 — 히스토리는 항목당 이미지 키가 하나뿐이라(`{sessionId}-gen-{id}`)
-            // 원본을 함께 남기려면 storage.ts의 키·마이그레이션·export/import·orphan 정리를
-            // 모두 확장해야 한다. 원본이 필요하면 토글을 끄고 생성한다.
             if (isPixelArtSession && pixelate) {
               setProgressMessage('픽셀 정규화 중...');
-              try {
-                const pixelated = await pixelateDataUrl(dataUrl, {
-                  size: pixelateSize,
-                  paletteSize: pixelatePaletteSize,
-                  grid: pixelArtGrid,
-                });
-                dataUrl = pixelated.dataUrl;
-                logger.debug(
-                  `✅ 픽셀 정규화 완료: ${pixelated.logicalWidth}x${pixelated.logicalHeight} ` +
-                  `· ${pixelated.paletteSize}색 · x${pixelated.scale} 확대 (격자 정합 ${pixelated.gridScore.toFixed(2)})`
-                );
-              } catch (pixelateError) {
-                logger.error('❌ 픽셀 정규화 실패:', pixelateError);
-                // 실패해도 원본 이미지 사용 (배경 제거와 동일한 방어 패턴)
-              }
+              dataUrl = await normalizePixels(dataUrl, pixelArtGrid);
             }
 
             setGeneratedImage(dataUrl);
@@ -870,7 +566,7 @@ export function ImageGeneratorPanel({
             setProgressMessage('');
             logger.debug('✅ 생성 완료');
 
-            // 자동 저장 (배경 제거 대상은 PNG, 그 외는 JPG).
+            // 자동 저장.
             //
             // TILEMAP은 제외한다: 이 자동 저장은 AI 원본을 세션 폴더에 그대로 떨어뜨리는데,
             // 타일맵에서 그 원본은 최종 산출물이 아니다(룰타일이면 재질 스와치 3패널,
@@ -916,6 +612,7 @@ export function ImageGeneratorPanel({
                 referenceDocumentIds: referenceDocuments?.map(doc => doc.id), // 참조 문서 ID 목록
               };
               onHistoryAdd(historyEntry);
+              setCurrentEntryId(historyEntry.id);
               logger.debug('📜 히스토리에 추가됨:', historyEntry.id);
             }
 
@@ -993,6 +690,80 @@ export function ImageGeneratorPanel({
       setProgressMessage('');
       logger.error('❌ 프롬프트 변환 또는 생성 오류:', error);
       alert('오류 발생: ' + (error as Error).message);
+    }
+  };
+
+  /*
+    픽셀 정규화 — AI 원본은 픽셀 격자에 정렬돼 있지 않다(경계 흐림·블록 내부 색 흔들림).
+    격자를 찾아 논리 해상도로 재구성한 뒤 정수배 Nearest-Neighbor로 되돌린다.
+
+    주의: 표시·자동저장·히스토리 모두 이 정규화 결과를 쓴다(WYSIWYG). AI 원본은
+    보존되지 않는다 — 히스토리는 항목당 이미지 키가 하나뿐이라(`{sessionId}-gen-{id}`)
+    원본을 함께 남기려면 storage.ts의 키·마이그레이션·export/import·orphan 정리를
+    모두 확장해야 한다. 원본이 필요하면 토글을 끄고 생성한다.
+  */
+  const normalizePixels = async (dataUrl: string, grid: PixelArtGridLayout): Promise<string> => {
+    try {
+      const pixelated = await pixelateDataUrl(dataUrl, { size: pixelateSize, paletteSize: pixelatePaletteSize, grid });
+      logger.debug(
+        `✅ 픽셀 정규화 완료: ${pixelated.logicalWidth}x${pixelated.logicalHeight} ` +
+        `· ${pixelated.paletteSize}색 · x${pixelated.scale} 확대 (격자 정합 ${pixelated.gridScore.toFixed(2)})`
+      );
+      return pixelated.dataUrl;
+    } catch (pixelateError) {
+      logger.error('❌ 픽셀 정규화 실패:', pixelateError);
+      return dataUrl; // 실패해도 원본 이미지 사용
+    }
+  };
+
+  /** 지금 보이는 이미지를 부분 편집한다. 실패하면 던져서 편집 창과 칠한 내용을 남긴다 */
+  const handlePartialEdit = async (result: AnnotationResult) => {
+    const parent = generationHistory.find((h) => h.id === currentEntryId);
+    const grid = parent?.settings.pixelArtGrid ?? pixelArtGrid;
+    setIsGenerating(true);
+    try {
+      const edit = await buildPartialEdit(result, imageModel, { hardEdge: isPixelArtSession });
+      const imageBase64 = await new Promise<string>((resolve, reject) => {
+        void generateImage(
+          apiKey,
+          {
+            prompt: edit.prompt,
+            referenceImages: edit.references,
+            mask: edit.mask,
+            size: edit.size,
+            aspectRatio: edit.aspectRatio,
+            imageSize,
+            quality: imageQuality,
+            transparentBackground: edit.hasTransparency,
+            sessionType,
+            imageModel,
+            promptIsFinal: true,
+          },
+          { onProgress: setProgressMessage, onComplete: resolve, onError: reject }
+        );
+      });
+
+      const format = detectImageFormat(`data:image/png;base64,${imageBase64}`);
+      let dataUrl = await edit.finish(`data:image/${format === 'jpg' ? 'jpeg' : format};base64,${imageBase64}`);
+      if (isPixelArtSession && pixelate) dataUrl = await normalizePixels(dataUrl, grid);
+
+      const entry: GenerationHistoryEntry = {
+        id: `gen-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        timestamp: new Date().toISOString(),
+        prompt: edit.prompt,
+        additionalPrompt: parent?.additionalPrompt,
+        imageBase64: dataUrl,
+        settings: parent?.settings ?? { aspectRatio, imageSize, useReferenceImages, pixelArtGrid: grid },
+        parentId: parent?.id,
+        editInstruction: summarizeInstructions(result),
+      };
+      setGeneratedImage(dataUrl);
+      setCurrentEntryId(entry.id);
+      onHistoryAdd?.(entry);
+      autoSaveImage(dataUrl).catch((error) => logger.error('❌ 자동 저장 실패:', error));
+    } finally {
+      setIsGenerating(false);
+      setProgressMessage('');
     }
   };
 
@@ -1197,9 +968,17 @@ export function ImageGeneratorPanel({
       additionalPrompt: entry.additionalPrompt ?? prev.additionalPrompt,
       generatedImage: restoredHistoryImage,
     }));
+    setCurrentEntryId(entry.id);
 
     alert('설정이 복원되었습니다. 프롬프트를 수정한 후 "이미지 생성"을 클릭하세요.');
   }, [resolveStoredImage]);
+
+  /** 편집 이력에서 고른 버전을 미리보기에 띄운다 (설정은 건드리지 않는다) */
+  const handleOpenVersion = async (entry: GenerationHistoryEntry) => {
+    setGeneratedImage(await resolveStoredImage(entry.imageBase64));
+    setCurrentEntryId(entry.id);
+    setEditTreeEntryId(null);
+  };
 
   // 히스토리 삭제 요청
 
@@ -1367,6 +1146,11 @@ export function ImageGeneratorPanel({
               generatedImage={generatedImage}
               zoomLevel={zoomLevel}
               onManualSave={handleManualSave}
+              onOpenPostProcess={() => setShowPostProcess(true)}
+              onOpenEditor={() => setShowEditor(true)}
+              onOpenEditTree={
+                currentEntryId && editTreeIds.has(currentEntryId) ? () => setEditTreeEntryId(currentEntryId) : undefined
+              }
             />
           )}
 
@@ -1378,6 +1162,7 @@ export function ImageGeneratorPanel({
             onRestoreFromHistory={handleRestoreFromHistory}
             onTogglePin={handleTogglePin}
             onDeleteHistory={onHistoryDelete}
+            onOpenEditTree={isGenerating ? undefined : setEditTreeEntryId}
           />
 
         </div>
@@ -1459,6 +1244,33 @@ export function ImageGeneratorPanel({
           initial={conceptSketch ?? undefined}
           onClose={() => setShowSketchPanel(false)}
           onSave={(sketch) => setConceptSketch(sketch)}
+        />
+      )}
+
+      {showPostProcess && generatedImage && (
+        <PostProcessModal
+          imageDataUrl={generatedImage}
+          sessionName={sessionName}
+          sessionType={sessionType}
+          grid={pixelArtGrid}
+          onClose={() => setShowPostProcess(false)}
+        />
+      )}
+
+      <ImageAnnotator
+        open={showEditor && !!generatedImage}
+        imageBase64={generatedImage ?? ''}
+        originalImageRef={currentEntryId ?? ''}
+        onClose={() => setShowEditor(false)}
+        onSubmit={handlePartialEdit}
+      />
+
+      {editTreeEntryId && (
+        <EditTreeModal
+          history={generationHistory}
+          entryId={editTreeEntryId}
+          onOpenVersion={handleOpenVersion}
+          onClose={() => setEditTreeEntryId(null)}
         />
       )}
 

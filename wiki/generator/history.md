@@ -21,6 +21,8 @@ GenerationHistoryEntry = {
   imageBase64,              // 생성 이미지 data URL
   settings: GenerationSettings,
   isPinned?,                // 즐겨찾기
+  parentId?,                // 편집 원본 항목 ID (편집 이력 트리)
+  editInstruction?,         // 편집 지시문
   referenceDocumentIds?     // 참조 문서 ID (UI 세션)
 }
 GenerationSettings = {
@@ -48,6 +50,13 @@ GenerationSettings = {
 - **핀/즐겨찾기 토글**: 좌상단 `Pin` 버튼 → `onTogglePin(e, entryId)` → 부모 `handleTogglePin`이 `onHistoryUpdate(entryId, { isPinned: !prev })`. 핀 엔트리는 노란 배지+테두리, 비핀은 호버 시 노출.
 - **복원**: 호버 시 초록 `RotateCcw` 버튼 → `onRestoreFromHistory(e, entry)` → 부모 `handleRestoreFromHistory`가 `settings`(비율·해상도·seed·temperature·topK·topP·referenceStrength·pixelArtGrid·cameraAngle·cameraLens)·`additionalPrompt`·이미지를 현재 상태로 복원. 이미지 참조는 `resolveStoredImage`로 복원. 복원 후 "설정이 복원되었습니다" alert(자동 재생성 아님).
 - **삭제**: 호버 시 빨강 `Trash2` 버튼(부모가 `onDeleteHistory` 전달한 경우만). 즉시 삭제가 아니라 확인 모달(`deleteConfirm`) 경유.
+
+## 편집 이력 트리
+
+- 미리보기의 연필 버튼으로 부분 수정하면 새 엔트리에 `parentId`를 기록한다. 부모는 `currentEntryId`(지금 미리보기에 뜬 항목)이고 `settings`·`additionalPrompt`는 부모 것을 물려받는다.
+- 부모·자식이 있는 썸네일에는 가지 아이콘이 붙고, 누르면 `EditTreeModal`이 열린다. "이 버전 열기"는 이미지만 바꾸고 설정은 건드리지 않는다. 거기서 다시 수정하면 가지가 갈라진다.
+- 중간 버전을 지우면 자식을 조부모에 잇는다(`handleHistoryDelete`). 뿌리를 지우면 자식들이 각각 뿌리가 된다.
+- 계산은 `src/lib/editTree.ts`(순수 함수), 테스트는 `mcp/test/maskedEdit.test.ts`. 채팅은 대화 자체가 이력이라 트리가 없다.
 
 ## 리사이즈
 

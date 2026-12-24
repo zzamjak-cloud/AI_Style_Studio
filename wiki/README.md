@@ -40,6 +40,8 @@ AI 게임 아트 제작 데스크톱 앱(React 19 + Tauri v2)의 AI 탐색용 �
 | 모델 드롭다운 / 나노바나나 2 라이트가 안 보임 | `generator/settings.md` |
 | 2.5 플레어·선버스트 계열 상세, 품질 xhigh/max | `generator/image-generation-api.md` |
 | 투명 배경(알파 PNG) 체크박스가 안 보임 / 꺼짐 | `generator/settings.md` |
+| 부분 수정(칠해서 편집) / 영역 밖이 바뀜 / 편집 이력 트리 | `chat/annotation.md`, `generator/history.md` |
+| 배경 제거 / SVG 변환 / 시트 분할·아틀라스 / AI 모델 다운로드·로드 실패 | `generator/post-process.md` |
 | 특정 비율/품질이 모델을 바꾸니 사라지거나 튕김 | `generator/image-generation-api.md` |
 | Reference Strength를 올려도 효과 없음 | `generator/settings.md` |
 | 2K/4K 눌러도 안 바뀜(비용 확인 모달) | `generator/settings.md` |
@@ -134,6 +136,7 @@ AI 게임 아트 제작 데스크톱 앱(React 19 + Tauri v2)의 AI 탐색용 �
 | `settings.md` | 모델/비율/해상도/품질/카메라/그리드 설정 전체 |
 | `history.md` | 생성 히스토리·즐겨찾기(핀)·복원·자동 저장 경로 |
 | `image-generation-api.md` | Gemini/OpenAI 생성 훅·모델 정의·이미지 업로드/붙여넣기/다운스케일 |
+| `post-process.md` | 후처리 모달 — 배경 제거(단색·AI)·SVG 변환·시트 분할·아틀라스 |
 
 ### prompts/ — 프롬프트 조립
 | 파일 | 내용 |
@@ -239,17 +242,17 @@ AI 게임 아트 제작 데스크톱 앱(React 19 + Tauri v2)의 AI 탐색용 �
 - **`Header.tsx` 는 미사용** — App 은 Sidebar 헤더의 설정 버튼을 쓴다.
 - **저장 디바운스는 상수(`SESSION_LIMITS.AUTO_SAVE_INTERVAL`)가 아니라** `sessionHelpers`의 500ms + App의 1000ms 타이머 조합이 실제 동작.
 - **세션 소속 권위는 `Session.folderId`가 아니라 `session_folder_map`** 이며, 아이콘 매핑이 `SESSION_CONFIG`(이모지)와 `getSessionTypeInfo`(lucide) 두 곳으로 분리 — 타입 추가 시 양쪽 갱신 필요.
-- **모든 AI 호출은 OpenRouter 통합 키 하나**(store `openrouter_api_key`)로 나간다. 구버전 Gemini/OpenAI 키는 자동 이관되지 않음. Seed/Temperature/Top-K/Top-P·마스크 편집·극단 비율(1:3/3:1)은 OpenRouter 미지원으로 제거됨.
-- **`ModelAvailability`는 `'available'|'pending'` 두 값뿐이다 — `retired` 상태는 없다.** 2026-09-12에 `openai/gpt-image-2`(덕테이프)를 `retired` 처리하고 `RETIRED_MODEL_SUCCESSOR`로 2.5 선버스트에 자동 승격시키는 로직을 도입했으나, 실제 생성 테스트(타일맵 변형)에서 2.5가 퇴보하는 것이 확인돼 같은 날 되돌렸다. 지금은 **10종 모두 `available`**(2026-11-12 덕테이프 2.6, 2026-11-26 나노바나나 2.1, 2026-12-10 나노바나나 3 추가)이고 저장된 모델은 항상 그대로 유지된다(예외 없음). → `generator/image-generation-api.md`
-- **`DEFAULT_IMAGE_MODEL`·`TILEMAP_FIXED_IMAGE_MODEL`은 다시 `openai/gpt-image-2`(덕테이프)다.** 2026-09-12에 잠깐 2.5 선버스트로 올렸다가 같은 날 되돌렸다 — 타일맵 변형 세트를 실제로 뽑아보니 **재질 스케일 붕괴**(참조 재질을 3~4배 확대해 그림)와 **변형 랜덤성 붕괴**(8칸 변형이 같은 모양을 반복)가 확인됐다. 품질 티어를 올려도 해결되지 않는다(구도 해석의 차이). 2.5 두 티어는 여전히 `available`이라 드롭다운에서 직접 고를 수 있다(품질 xhigh/max·투명 배경 지원 유지) — 다시 기본값으로 올리려면 위 두 가지를 실제 생성물로 먼저 재현·해결 확인할 것. → `tilemap/overview.md`
+- **모든 AI 호출은 OpenRouter 통합 키 하나**(store `openrouter_api_key`)로 나간다. 구버전 Gemini/OpenAI 키는 자동 이관되지 않음. Seed/Temperature/Top-K/Top-P·극단 비율(1:3/3:1)은 OpenRouter 미지원으로 제거됨.
+- **목록에서 뺀 모델은 반드시 후속으로 이어 준다.** 이미지는 `LEGACY_MODEL_ID_MAP`, 분석은 `resolveAnalysisModel`, Claude 텍스트는 `normalizeClaudeTextModel`. 매핑 없이 빼면 저장값이 기본값으로 떨어져 제공사나 가격대가 바뀐다. 2026-12-24에 종료 예정인 `openai/gpt-image-2`(2027-02-10)를 뺐고 이미지 모델은 9종이다. → `generator/image-generation-api.md`
+- **`DEFAULT_IMAGE_MODEL`·`TILEMAP_FIXED_IMAGE_MODEL`은 `openai/gpt-image-2.6-sunburst`다**(2026-12-24). 2.5 선버스트는 2026-09-12 타일맵 시험에서 재질 스케일·변형 랜덤성이 무너져 기본값으로 쓰지 않는다. 기본 모델을 바꿀 때는 이 두 가지를 실제 생성물로 확인할 것. → `tilemap/overview.md`
 - **스프라이트 시트는 canvas 분할/합성 코드가 없다** — 프롬프트 지시만으로 모델이 단일 이미지에 격자 배치.
 - **이미지 모델 능력치는 추측하지 말고 `openrouter.ai/api/v1/images/models`를 실측해 `imageModels.ts`에 옮긴다** — 최소공통으로 깎으면 주력 모델(덕테이프)의 기능을 못 쓴다. UI는 `supports`만 읽고 **모델 ID를 직접 비교하지 않는다**(`isOpenAIModel()`·`getAnnotationMode()`·`supports.qualities.length > 1`).
-- **부분 편집의 좌표 직렬화는 Gemini 전용 우회다** — 덕테이프는 합성본을 직접 받는다. 분기는 `getAnnotationMode()` 한 곳. 마스크 인페인팅은 OpenRouter에 없어서 못 쓴다(2026-09-09 확인).
+- **부분 편집의 좌표 직렬화는 Gemini 전용 우회다** — 덕테이프는 합성본을 직접 받는다. 분기는 `getAnnotationMode()` 한 곳. 마스크는 OpenAI 직접 키에서만 되고, 영역 밖 보존은 앱이 합성으로 보장한다. → `chat/annotation.md`
 - **타일맵 엣지 계약은 `seamlessTexture.buildTextureVariants` + `patchGraft.graftInterior` 한 곳에만 있다** — variation·ruletile 두 합성기가 같은 함수를 쓴다. 복사해 두면 한쪽만 고쳤을 때 그쪽 접합만 조용히 깨진다. 상수(`BAND_RATIO`·`EDGE_HOLD_PX`)를 만지면 `dev/tilemap-check.html`의 `이식`·`재질 변형`·`변형 세트` 게이트를 전부 돌릴 것.
 - **변형 이식을 알파 블렌딩으로 되돌리지 말 것** — v2가 그랬고, 계약 게이트는 전부 통과하면서 타일마다 흐릿한 사각 액자가 남았다. `이식` 게이트가 중간색 픽셀로 잡는다.
 - **`TilemapSessionData.composerVersion`은 mode와 짝으로만 해석된다** — 같은 숫자라도 ruletile은 `COMPOSER_VERSION`, variation은 `VARIATION_COMPOSER_VERSION`이다. 한쪽만 보고 판정하면 레거시 세트를 새 합성기에 넣게 되고 결과가 완전히 달라진다.
 - **`tileSlicer.sliceTileSheet`는 레거시 세션 복원 전용** — 새로 만드는 세트는 두 모드 모두 자르지 않는다.
-- **`pixelArtUpscaler.ts` 함수는 dead code** — 레포 어디서도 호출 안 됨.
+- **`pixelArtUpscaler.ts`는 `upscalePixelArt`만 쓰인다**(픽셀 정규화의 확대 단계) — `upscalePixelArtToSize`·`isLikelyPixelArt`는 호출부가 없다.
 - **`PixelArtGridLayout` 타입 중복 정의** — `types/pixelart.ts`, `sessionConfig.ts`.
 - **세션 삭제는 이미지 파일을 즉시 지우지 않는다** — `deleteSessionImages`는 dead code, 폴더 삭제 Ctrl+Z가 세션만 복원하므로 즉시 삭제로 연결 금지. 회수는 앱 시작 시 `imageOrphanCleanup`(시작 스냅샷 기준·24h 경과·알려진 키 형식만 `images/.trash/`로 이동 → 14일 후 영구 삭제, dev는 dry-run). 새 이미지 키는 `{sessionId}-` 접두어를 붙이고 세션 객체에 키를 남길 것 — 접두어 없는 키는 참조가 끊기는 순간 고아가 된다(`tilemap-sheet-*`는 참조 없으면 삭제, 모르는 형식은 보존). 새 접미 형식은 `SESSION_PREFIXED_KEY`에 추가해야 삭제 세션분이 회수된다. → `session/storage.md`
 - **히스토리의 `imageBase64`와 디스크 자동 저장 파일(`~/Downloads/AI_Gen/`)은 독립** — 히스토리 삭제가 파일을 지우지 않음.

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Image as ImageIcon, Download } from 'lucide-react';
+import { Image as ImageIcon, Download, GitBranch, Pencil, Wand2 } from 'lucide-react';
 import { LazyImage } from '../common/LazyImage';
 
 interface GeneratorPreviewProps {
@@ -8,6 +8,10 @@ interface GeneratorPreviewProps {
   generatedImage: string | null;
   zoomLevel: 'fit' | 'actual' | number;
   onManualSave: () => void;
+  onOpenPostProcess: () => void;
+  onOpenEditor: () => void;
+  /** 편집으로 이어진 버전이 있을 때만 전달된다 */
+  onOpenEditTree?: () => void;
 }
 
 function GeneratorPreviewComponent({
@@ -16,6 +20,9 @@ function GeneratorPreviewComponent({
   generatedImage,
   zoomLevel,
   onManualSave,
+  onOpenPostProcess,
+  onOpenEditor,
+  onOpenEditTree,
 }: GeneratorPreviewProps) {
   return (
     <div className={`flex-1 p-8 ${zoomLevel === 'fit' && generatedImage ? 'overflow-hidden' : 'overflow-y-auto'}`}>
@@ -52,6 +59,29 @@ function GeneratorPreviewComponent({
               >
                 <Download size={20} className="text-gray-700 group-hover:text-purple-600 transition-colors" />
               </button>
+              <button
+                onClick={onOpenPostProcess}
+                className="absolute top-4 left-[4.5rem] z-10 p-3 bg-white/90 hover:bg-white border border-gray-200 rounded-lg shadow-lg transition-all hover:shadow-xl group"
+                title="후처리 (배경 제거 · SVG · 시트 분할)"
+              >
+                <Wand2 size={20} className="text-gray-700 group-hover:text-purple-600 transition-colors" />
+              </button>
+              <button
+                onClick={onOpenEditor}
+                className="absolute top-4 left-32 z-10 p-3 bg-white/90 hover:bg-white border border-gray-200 rounded-lg shadow-lg transition-all hover:shadow-xl group"
+                title="부분 수정 (영역을 칠하고 지시)"
+              >
+                <Pencil size={20} className="text-gray-700 group-hover:text-purple-600 transition-colors" />
+              </button>
+              {onOpenEditTree && (
+                <button
+                  onClick={onOpenEditTree}
+                  className="absolute top-4 left-[11.5rem] z-10 p-3 bg-white/90 hover:bg-white border border-gray-200 rounded-lg shadow-lg transition-all hover:shadow-xl group"
+                  title="편집 이력"
+                >
+                  <GitBranch size={20} className="text-gray-700 group-hover:text-purple-600 transition-colors" />
+                </button>
+              )}
 
               {zoomLevel === 'fit' ? (
                 <LazyImage

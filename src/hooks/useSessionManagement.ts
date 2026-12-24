@@ -285,10 +285,12 @@ export function useSessionManagement(): UseSessionManagementReturn {
     if (currentSession) {
       // IndexedDB orphan 정리 (실패해도 메모리/디스크 일관성에는 영향 없음)
       void deleteImage(`${currentSession.id}-gen-${entryId}`).catch(() => {});
+      const deletedParentId = currentSession.generationHistory?.find((entry) => entry.id === entryId)?.parentId;
       const updatedSession = updateSession(currentSession, {
-        generationHistory: (currentSession.generationHistory || []).filter(
-          (entry) => entry.id !== entryId
-        ),
+        // 중간 버전을 지우면 그 자식을 조부모에 이어 편집 이력이 끊기지 않게 한다
+        generationHistory: (currentSession.generationHistory || [])
+          .filter((entry) => entry.id !== entryId)
+          .map((entry) => (entry.parentId === entryId ? { ...entry, parentId: deletedParentId } : entry)),
       });
       const updatedSessions = updateSessionInList(sessions, currentSession.id, updatedSession);
 

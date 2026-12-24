@@ -7,11 +7,11 @@ import { join } from 'node:path';
 
 import { getPixelArtGridInfo, type PixelArtGridLayout } from '../../src/types/pixelart';
 import { pixelateRgba, type PaletteSizeOption, type PixelateSizeOption } from '../../src/lib/pixelart/pixelate';
+import { splitSheet } from '../../src/lib/imageTools/spriteSheet';
 
 import { sanitizeName, writeUnique } from './env';
 import {
   canDecode,
-  crop,
   decodeImage,
   encodeJpegOnWhite,
   encodePng,
@@ -60,13 +60,7 @@ export interface SaveSpec {
 /** 그리드 이미지를 셀로 나눈다 (균등 분할, 나머지 픽셀은 버림) */
 export function splitCells(img: RgbaImage, grid: PixelArtGridLayout): RgbaImage[] {
   const { rows, cols } = getPixelArtGridInfo(grid);
-  const w = Math.floor(img.width / cols);
-  const h = Math.floor(img.height / rows);
-  const cells: RgbaImage[] = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) cells.push(crop(img, c * w, r * h, w, h));
-  }
-  return cells;
+  return splitSheet(img, cols, rows);
 }
 
 function encodeOutput(options: OutputOptions, img: RgbaImage): { bytes: Uint8Array; ext: string } {

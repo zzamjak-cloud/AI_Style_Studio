@@ -10,7 +10,7 @@ export interface AnnotationStroke {
   points: number[]; // [x1, y1, x2, y2, ...]
   color: string;
   strokeWidth: number;
-  isMaskingStroke: boolean; // true이면 마스크 레이어에도 동시 흰색 fill (편집 영역 지정)
+  closed?: boolean; // 영역을 둘러싼 획 — 안쪽까지 채운다
 }
 
 export interface TextAnnotation {
@@ -34,7 +34,7 @@ export interface ColorRegion {
 export interface AnnotationResult {
   /** 사용자가 그린 어노테이션이 합성된 JPEG (디버그/이력 보관용) */
   compositePng: string;
-  /** 편집 영역을 흰색, 보존 영역을 검정으로 표시한 마스크 PNG — OpenAI 정밀 편집 시에만 사용 */
+  /** 편집 영역을 흰색, 보존 영역을 검정으로 표시한 마스크 PNG — 결과를 원본에 합성할 때와 OpenAI 직접 마스크 편집에 사용 */
   maskPng: string;
   /** 텍스트 어노테이션 메타데이터 (정규화 좌표) */
   textAnnotations: TextAnnotation[];
@@ -42,6 +42,8 @@ export interface AnnotationResult {
   originalImageRef: string;
   /** 깨끗한 원본 이미지 (편집 대상, 컬러 라인 없음) data URL */
   originalImage: string;
+  /** 줄이지 않은 원본 data URL — 칠한 영역 밖을 되돌릴 때 사용 */
+  fullImage: string;
   /** 색상 마커별 지시문 (키: hex 색상 코드(소문자), 값: 사용자 입력 지시문) */
   colorInstructions: Record<string, string>;
   /** 캔버스에서 실제로 사용된 색상 hex 목록 (소문자) */
@@ -50,6 +52,8 @@ export interface AnnotationResult {
   colorRegions: Record<string, ColorRegion>;
   /** 사용자 자유 형식 공통 지시문 (모든 색상에 공통적으로 적용) */
   globalInstructions: string;
+  /** 칠한 영역 밖을 원본 픽셀로 되돌릴지 */
+  keepOutside: boolean;
 }
 
 /** 색상 hex → 한국어 라벨 매핑 (모델에 자연어 지시문으로 풀어쓰기 위함) */
@@ -94,6 +98,15 @@ export function serializeColorInstructions(
   }
   lines.push('명시되지 않은 영역은 원본의 형태/색상/디테일을 가능한 한 그대로 유지하라.');
   return lines.join('\n');
+}
+
+/** 편집 이력에 보여 줄 지시문 (좌표·안내문 없이 사용자가 쓴 말만) */
+export function summarizeInstructions(result: AnnotationResult): string {
+  const byColor = result.usedColors
+    .map((hex) => ({ hex, text: (result.colorInstructions[hex] ?? '').trim() }))
+    .filter(({ text }) => text)
+    .map(({ hex, text }) => `${getColorLabel(hex).emoji} ${text}`);
+  return [...byColor, result.globalInstructions].filter(Boolean).join('\n') || '지정 영역 편집';
 }
 
 export function serializeTextAnnotations(labels: TextAnnotation[]): string {

@@ -17,10 +17,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+mod bg_removal;
 mod cli_agent;
 mod mcp_commands;
 mod mcp_runtime;
 mod mcp_setup;
+mod vectorize;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -45,7 +47,11 @@ pub fn run() {
             mcp_commands::mcp_download_server,
             cli_agent::cli_agent_status,
             cli_agent::cli_generate_image,
-            cli_agent::cli_complete_text
+            cli_agent::cli_complete_text,
+            bg_removal::ai_bg_status,
+            bg_removal::ai_bg_install,
+            bg_removal::ai_bg_remove,
+            vectorize::vectorize_image
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

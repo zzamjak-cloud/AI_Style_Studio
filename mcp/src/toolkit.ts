@@ -6,6 +6,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
+import { DEFAULT_IMAGE_MODEL } from '../../src/hooks/api/imageModels';
+
 export interface ToolContext {
   dataDir: string;
 }
@@ -76,7 +78,7 @@ export const runSchema = {
 };
 
 export const modelOptionsSchema = {
-  model: z.string().optional().describe('기본 openai/gpt-image-2 (ss_models 참고)'),
+  model: z.string().optional().describe(`기본 ${DEFAULT_IMAGE_MODEL} (ss_models 참고)`),
   quality: z.string().optional().describe('gpt 계열: low|medium|high (2.5 계열은 xhigh|max). 기본 medium'),
   image_size: z.string().optional().describe('gemini 계열: 1K|2K|4K. 기본 1K'),
   aspect_ratio: z.string().optional(),

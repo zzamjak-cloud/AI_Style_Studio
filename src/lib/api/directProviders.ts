@@ -13,8 +13,8 @@ export const OPENAI_DIRECT_BASE_URL = 'https://api.openai.com/v1';
  * 앱의 텍스트 모델(번역·분석)은 전부 Gemini 라서 OpenAI 키만 있는 경우에 필요하다.
  */
 export const DIRECT_TEXT_FALLBACK_MODEL: Record<DirectProvider, string> = {
-  gemini: 'gemini-3.8-flash',
-  openai: 'gpt-5.6-luna',
+  gemini: 'gemini-4-hydrogen',
+  openai: 'gpt-6-luna',
 };
 
 interface ChatEndpoint {
@@ -56,6 +56,8 @@ export interface DirectImageRequest {
   quality?: string;
   background?: string;
   inputReferences?: string[];
+  mask?: string;
+  size?: string;
   n?: number;
   signal?: AbortSignal;
 }
@@ -147,7 +149,7 @@ async function generateOpenAIImage(apiKey: string, req: DirectImageRequest): Pro
   const fields: Record<string, string> = {
     model: req.model,
     prompt: req.prompt,
-    size: toOpenAISize(req.aspectRatio),
+    size: req.size ?? toOpenAISize(req.aspectRatio),
   };
   const quality = toOpenAIQuality(req.quality);
   if (quality) fields.quality = quality;
@@ -166,6 +168,8 @@ async function generateOpenAIImage(apiKey: string, req: DirectImageRequest): Pro
       const ext = mimeType.split('/')[1] || 'png';
       form.append('image[]', base64ToBlob(data, mimeType), `reference-${index}.${ext}`);
     });
+    // 마스크는 첫 번째 image[] 에 적용된다
+    if (req.mask) form.append('mask', base64ToBlob(splitDataUrl(req.mask).data, 'image/png'), 'mask.png');
     response = await fetch(`${OPENAI_DIRECT_BASE_URL}/images/edits`, {
       method: 'POST',
       headers: auth,

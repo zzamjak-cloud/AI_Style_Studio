@@ -2,11 +2,9 @@
 //
 // **모델별 지원 파라미터는 추측하지 말고 https://openrouter.ai/api/v1/images/models 응답을 그대로 옮긴다.**
 // 예전에는 전 모델에 최소공통 5종 비율만 열어 뒀는데, 실제로는 모델마다 지원 범위가 크게 다르고
-// 특히 덕테이프(gpt-image-2)가 가장 넓다. 최소공통으로 깎으면 주력 모델의 기능을 못 쓰게 된다.
+// 특히 덕테이프(gpt-image 계열)가 가장 넓다. 최소공통으로 깎으면 주력 모델의 기능을 못 쓰게 된다.
 //
 // 2026-09-09 실측(OpenRouter `supported_parameters`):
-//   openai/gpt-image-2      aspect_ratio 9종(+auto) · quality auto/low/medium/high · background auto|opaque
-//                           · n 1~10 · input_references 0~16 · output_compression · streaming ✓ · resolution ✗
 //   gemini-3-pro-image      aspect_ratio 10종 · resolution 1K/2K/4K · n 1 고정 · input_references 0~14
 //   gemini-3.1-flash-image  aspect_ratio 14종(1:4·1:8·4:1·8:1 포함) · resolution 512/1K/2K/4K · n 1 · refs 0~14
 //   gemini-3.1-flash-lite   aspect_ratio 14종 · resolution 1K · n 1 · refs 0~14
@@ -15,9 +13,8 @@
 // 2026-12-10 실측: gemini-nano-banana-3    aspect_ratio 14종 · resolution 1K/2K/4K · n 1 · refs 0~14
 //   Gemini 직접 API는 background:'transparent'·8K를 지원하지만 OpenRouter 실측에는 미노출.
 //
-// **마스크/인페인팅은 어떤 모델도 지원하지 않는다.** OpenRouter Image API에는 mask 필드가 없고
-// `/api/v1/images/edits` 엔드포인트 자체가 존재하지 않는다(2026-09-09 확인). 부분 편집을 어떻게
-// 처리하는지는 `AnnotationMode` 주석 참조.
+// **OpenRouter 로는 마스크 편집을 할 수 없다** — mask 필드도 `/api/v1/images/edits` 도 없다(2026-09-09 확인).
+// OpenAI 직접 키가 있을 때만 된다. 방식 판정은 `lib/services/partialEditService.ts`.
 // seed·temperature·topK·topP도 이 4개 모델의 supported_parameters에 없어 전달하지 않는다.
 
 /**
@@ -50,7 +47,7 @@ export type ImageQualityOption = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 /**
  * 부분 편집(어노테이션)을 모델에 전달하는 방식.
  *
- * 마스크 인페인팅은 OpenRouter에 없으므로 두 방식 다 "프롬프트로 영역을 알려주는" 우회다.
+ * OpenAI 직접 키로 마스크를 보낼 수 없을 때 쓰는, "프롬프트로 영역을 알려주는" 두 가지 우회다.
  * 어느 쪽이 통하는지는 **모델 계열마다 다르다.**
  *
  * - `coordinates` (나노바나나/Gemini): 색상 마커가 그려진 합성본을 reference로 주면 결과물이
@@ -62,7 +59,7 @@ export type ImageQualityOption = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
  *   모델이 편집 영역을 **픽셀 단위로** 본다 — 좌표 텍스트보다 훨씬 정확하다. 좌표 직렬화도
  *   보조로 함께 보내 지시를 이중화한다.
  *
- * 어느 쪽이든 마스크 밖 보존은 모델의 지시 준수에 달려 있다(API가 강제해 주지 않는다).
+ * 어느 쪽이든 모델은 영역 밖을 정확히 지키지 않는다 — 보존은 앱이 합성으로 보장한다.
  */
 export type AnnotationMode = 'composite' | 'coordinates';
 
@@ -81,7 +78,6 @@ export type ImageGenerationModel =
   | 'google/gemini-3-pro-image'
   | 'google/gemini-3.1-flash-image'
   | 'google/gemini-3.1-flash-lite-image'
-  | 'openai/gpt-image-2'
   | 'openai/gpt-image-2.5-flare'
   | 'openai/gpt-image-2.5-sunburst'
   | 'openai/gpt-image-2.6-flare'
@@ -113,7 +109,7 @@ export interface ImageModelDefinition {
     maxImagesPerRequest: number;
     /**
      * OpenRouter `background: 'transparent'` 지원 여부 — 알파 PNG를 직접 받을 수 있는가.
-     * gpt-image-2의 background enum은 `auto|opaque`뿐이라 2.5 계열만 true다.
+     * 2.5·2.6 계열만 true다.
      */
     transparentBackground: boolean;
   };
@@ -130,27 +126,11 @@ const GEMINI_ASPECT_RATIOS: AspectRatioOption[] = [
 ];
 
 export const IMAGE_MODELS: ImageModelDefinition[] = [
-  {
-    id: 'openai/gpt-image-2',
-    label: '덕테이프',
-    provider: 'openai',
-    availability: 'available',
-    annotationMode: 'composite',
-    supports: {
-      aspectRatios: GPT_IMAGE_ASPECT_RATIOS,
-      // resolution 파라미터가 없다 — 실제 픽셀은 비율에서 결정된다
-      imageSizes: ['1K'],
-      qualities: ['low', 'medium', 'high'],
-      maxReferenceImages: 16,
-      maxImagesPerRequest: 10,
-      transparentBackground: false,
-    },
-  },
   /*
     2026-09-12 OpenRouter 등재 확인 후 `available`로 전환 (`/api/v1/images/models` 실측):
-      aspect_ratio  1:1 3:2 2:3 4:3 3:4 16:9 9:16 21:9 auto   → gpt-image-2와 동일
+      aspect_ratio  1:1 3:2 2:3 4:3 3:4 16:9 9:16 21:9 auto
       quality       auto low medium high xhigh max            → xhigh·max 노출 확인
-      background    auto transparent opaque                   → **2.5만 transparent 지원**
+      background    auto transparent opaque
       n 1~10 · input_references 0~16 · output_compression 0~100 · streaming ✓ · resolution ✗
     두 티어는 파라미터가 완전히 같고 토큰 단가도 같다. 차이는 정밀(sunburst) vs 속도(flare)뿐.
     재확인: curl -s https://openrouter.ai/api/v1/images/models | jq '.data[] | select(.id|test("2.5"))'
@@ -312,40 +292,29 @@ export const GEMINI_IMAGE_MODELS = IMAGE_MODELS.filter(
 );
 
 /**
- * 앱 전역 기본 이미지 모델 — 덕테이프(gpt-image-2).
+ * 앱 전역 기본 이미지 모델 — 덕테이프 2.6 선버스트.
  *
- * 나노바나나 프로에서 바꿨다. 덕테이프는 프롬프트가 요구하는 **레이아웃과 지시를 훨씬
- * 정확히 지키고**(타일맵을 이 모델로 고정한 이유와 같다) 세부 묘사도 앞선다.
+ * 덕테이프 계열은 나노바나나보다 프롬프트의 **레이아웃과 지시를 정확히 지킨다.** 그중 선버스트가
+ * 정밀 우선 티어이고, OpenAI가 종료 예정인 gpt-image-2의 대체 모델로 지정했다.
+ * 이 상수 하나가 새 세션(생성·대화형·컨셉)의 드롭다운 초기값과 `normalizeImageModelId`의
+ * 폴백을 함께 정한다 — 세션별로 하드코딩하면 세션마다 기본값이 달라진다.
  *
- * 2.5 계열이 파라미터상 상위 호환(xhigh·max, 투명 배경)이라 한때 기본값을 선버스트로
- * 옮겼지만, 실제 생성물에서 재질 스케일과 변형 랜덤성이 무너져 되돌렸다(근거는
- * `TILEMAP_FIXED_IMAGE_MODEL` 주석). 2.5는 드롭다운에 남아 있으니 필요한 작업에서
- * 사용자가 직접 고르면 된다. 이 상수 하나가
- * 새 세션(생성·대화형·컨셉)의 드롭다운 초기값과 `normalizeImageModelId`의 폴백을 함께
- * 정한다 — 세션별로 하드코딩해 두면 한 곳만 바꿨을 때 세션마다 기본값이 달라진다.
- *
- * **기존 세션은 저장된 모델을 그대로 유지한다.** 이 값은 새로 만드는 세션에만 적용된다.
+ * 기존 세션은 저장된 모델을 유지한다. 목록에서 빠진 모델만 `LEGACY_MODEL_ID_MAP`으로 옮긴다.
  */
-export const DEFAULT_IMAGE_MODEL: ImageGenerationModel = 'openai/gpt-image-2';
+export const DEFAULT_IMAGE_MODEL: ImageGenerationModel = 'openai/gpt-image-2.6-sunburst';
 
 /**
- * TILEMAP 세션 고정 모델 — 덕테이프(gpt-image-2).
+ * TILEMAP 세션 기본 모델 — 덕테이프 2.6 선버스트.
  *
- * 타일맵은 프롬프트가 요구하는 **레이아웃**을 정확히 지켜야 한다(변형 모드는 NxN 그리드,
- * 룰타일 모드는 머티리얼 시트 3패널). 나노바나나 계열은 이 레이아웃을 자주 무시해
- * 사용할 수 없는 결과를 내지만 덕테이프는 거의 실수 없이 지킨다. 그래서 모델 선택을
- * 없애고 이 값으로 고정한다 — `GeneratorSettings`도 TILEMAP에서 모델 드롭다운을 숨긴다.
+ * 타일맵은 프롬프트가 요구하는 **레이아웃**을 정확히 지켜야 한다. 나노바나나 계열은 이를 자주
+ * 무시하므로 덕테이프 계열만 고를 수 있게 한다(`getTilemapImageModels`).
  *
- * **2.5 선버스트로 올렸다가 2026-09-12에 되돌렸다.** 같은 gpt-image 계열이고 파라미터도
- * 동일하지만, 변형 세트를 실제로 뽑아 보니 두 가지가 무너졌다:
- *   1. **재질 스케일** — 참조 이미지를 줬는데도 같은 재질을 3~4배 확대한 것처럼 그렸다.
- *      잔돌 디테일이 뭉개져 타일로 쓸 밀도가 나오지 않는다.
- *   2. **변형 랜덤성** — 같은 형상(모서리 홈 등)이 8칸 전부 같은 위치에 반복됐다.
- *      변형 세트의 존재 이유가 사라진다.
- * 2.5를 다시 후보로 올리려면 이 두 가지를 실제 생성물로 먼저 확인할 것. 품질 티어를
- * 올리는 것만으로는 스케일 문제가 해결되지 않는다(티어가 아니라 구도 해석의 차이다).
+ * 2.5 선버스트는 2026-09-12 시험에서 두 가지가 무너져 기본값으로 쓰지 않았다. 모델을 바꿀 때는
+ * 실제 생성물로 이 둘을 확인할 것(품질 티어를 올려도 해결되지 않았다):
+ *   1. **재질 스케일** — 같은 재질을 3~4배 확대한 것처럼 그려 잔돌 디테일이 뭉개졌다.
+ *   2. **변형 랜덤성** — 같은 형상이 8칸 전부 같은 위치에 반복됐다.
  */
-export const TILEMAP_FIXED_IMAGE_MODEL: ImageGenerationModel = 'openai/gpt-image-2';
+export const TILEMAP_FIXED_IMAGE_MODEL: ImageGenerationModel = 'openai/gpt-image-2.6-sunburst';
 
 /**
  * 예전에 저장된 모델 ID → 현재 슬러그 매핑.
@@ -357,7 +326,9 @@ const LEGACY_MODEL_ID_MAP: Record<string, ImageGenerationModel> = {
   'google/gemini-3-pro-image-preview': 'google/gemini-3-pro-image',
   'google/gemini-3.1-flash-image-preview': 'google/gemini-3.1-flash-image',
   'gemini-3.1-flash-lite-image': 'google/gemini-3.1-flash-lite-image',
-  'gpt-image-2': 'openai/gpt-image-2',
+  // 2027-02-10 종료 예정이라 목록에서 뺐다 (OpenAI 권장 대체 모델)
+  'gpt-image-2': 'openai/gpt-image-2.6-sunburst',
+  'openai/gpt-image-2': 'openai/gpt-image-2.6-sunburst',
 };
 
 /**
@@ -409,9 +380,9 @@ export function getAvailableImageModels(): ImageModelDefinition[] {
  * TILEMAP 세션에서 고를 수 있는 모델 — 덕테이프(gpt-image) 계열만.
  *
  * 나노바나나 계열은 타일맵이 요구하는 레이아웃(변형 NxN 그리드 / 룰타일 3패널)을 자주 무시해
- * 쓸 수 없는 결과를 낸다. 그래서 전체 목록 대신 이 목록을 준다 — 계열 안에서 2.0/2.5를
+ * 쓸 수 없는 결과를 낸다. 그래서 전체 목록 대신 이 목록을 준다 — 계열 안에서 티어를
  * 비교해 볼 수는 있어야 하되, 레이아웃을 못 지키는 모델이 섞이면 안 된다.
- * 기본값은 `TILEMAP_FIXED_IMAGE_MODEL`(실제 생성물로 검증된 유일한 값).
+ * 기본값은 `TILEMAP_FIXED_IMAGE_MODEL`.
  */
 export function getTilemapImageModels(): ImageModelDefinition[] {
   return getAvailableImageModels().filter((model) => model.provider === 'openai');

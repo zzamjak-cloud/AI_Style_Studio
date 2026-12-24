@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from 'react';
-import { History, Pin, RotateCcw, Trash2 } from 'lucide-react';
+import { GitBranch, History, Pin, RotateCcw, Trash2 } from 'lucide-react';
 import { GenerationHistoryEntry } from '../../types/session';
+import { collectEditTreeIds } from '../../lib/editTree';
 import { Resizer } from '../common/Resizer';
 import { LazyImage } from '../common/LazyImage';
 import { formatDateTime } from '../../utils/dateUtils';
@@ -12,6 +13,7 @@ interface GeneratorHistoryProps {
   onRestoreFromHistory: (e: React.MouseEvent, entry: GenerationHistoryEntry) => void;
   onTogglePin: (e: React.MouseEvent, entryId: string) => void;
   onDeleteHistory?: (entryId: string) => void;
+  onOpenEditTree?: (entryId: string) => void;
 }
 
 function GeneratorHistoryComponent({
@@ -21,6 +23,7 @@ function GeneratorHistoryComponent({
   onRestoreFromHistory,
   onTogglePin,
   onDeleteHistory,
+  onOpenEditTree,
 }: GeneratorHistoryProps) {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
@@ -32,6 +35,8 @@ function GeneratorHistoryComponent({
       return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
     });
   }, [generationHistory]);
+
+  const editTreeIds = useMemo(() => collectEditTreeIds(generationHistory), [generationHistory]);
 
   const handleDeleteHistory = (e: React.MouseEvent, entryId: string) => {
     e.stopPropagation();
@@ -85,6 +90,10 @@ function GeneratorHistoryComponent({
                 tooltipParts.push(`📄 참조 문서: ${entry.referenceDocumentIds.length}개`);
               }
 
+              if (entry.editInstruction) {
+                tooltipParts.push(`수정: ${entry.editInstruction}`);
+              }
+
               const tooltipText = tooltipParts.join('\n');
 
               return (
@@ -101,6 +110,16 @@ function GeneratorHistoryComponent({
                   >
                     <Pin size={12} />
                   </button>
+
+                  {onOpenEditTree && editTreeIds.has(entry.id) && (
+                    <button
+                      onClick={() => onOpenEditTree(entry.id)}
+                      className="absolute top-1 right-1 z-10 p-1 rounded bg-purple-600 hover:bg-purple-700 text-white"
+                      title="편집 이력"
+                    >
+                      <GitBranch size={12} />
+                    </button>
+                  )}
 
                   <div
                     className={`aspect-square bg-gray-100 rounded-md overflow-hidden border-2 transition-all ${

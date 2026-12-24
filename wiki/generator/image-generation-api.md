@@ -18,11 +18,10 @@
 
 ```
 ImageGenerationModel =
-  | 'openai/gpt-image-2'                     // 덕테이프 (available — 기본 모델)
   | 'openai/gpt-image-2.5-flare'             // 덕테이프 2.5 플레어  (available — 속도 우선)
   | 'openai/gpt-image-2.5-sunburst'          // 덕테이프 2.5 선버스트 (available — 정밀 우선)
   | 'openai/gpt-image-2.6-flare'             // 덕테이프 2.6 플레어 (available — 2.5 대비 약 50% 빠름)
-  | 'openai/gpt-image-2.6-sunburst'          // 덕테이프 2.6 선버스트 (available — 편집 간 일관성)
+  | 'openai/gpt-image-2.6-sunburst'          // 덕테이프 2.6 선버스트 (available — 편집 간 일관성, 기본 모델)
   | 'google/gemini-nano-banana-3'            // 나노바나나 3
   | 'google/gemini-nano-banana-2.1'          // 나노바나나 2.1
   | 'google/gemini-3-pro-image'              // 나노바나나 프로
@@ -31,13 +30,13 @@ ImageGenerationModel =
 
 ImageModelDefinition = {
   id, label, provider: 'gemini'|'openai',
-  availability: 'available'|'pending',       // pending=미등재. `retired` 상태는 2026-09-12 롤백으로 제거됨
+  availability: 'available'|'pending',       // pending=미등재
   annotationMode: 'composite'|'coordinates', // 부분 편집 전달 방식
   supports: { aspectRatios, imageSizes, qualities, maxReferenceImages, maxImagesPerRequest, transparentBackground }
 }
 ```
 
-- `supports.transparentBackground`: OpenRouter `background: 'transparent'`를 직접 받을 수 있는가. gpt-image-2.5·2.6 계열만 `true`(gpt-image-2의 background enum은 `auto|opaque`뿐이라 `false`). Gemini 계열(나노바나나 3 포함)도 OpenRouter 실측상 `background` 미노출이라 `false`.
+- `supports.transparentBackground`: OpenRouter `background: 'transparent'`를 직접 받을 수 있는가. gpt-image-2.5·2.6 계열만 `true`. Gemini 계열(나노바나나 3 포함)도 OpenRouter 실측상 `background` 미노출이라 `false`.
 
 ### 능력치는 추측하지 말고 실측한다
 
@@ -47,7 +46,6 @@ ImageModelDefinition = {
 
 | 모델 | aspect_ratio | resolution | quality | n | input_references | 기타 |
 |------|--------------|-----------|---------|---|------------------|------|
-| gpt-image-2 | 9종(+auto) | **없음** | auto/low/medium/high | **1~10** | **0~16** | background auto\|opaque · output_compression · streaming ✓ |
 | gemini-3-pro-image | 10종 | 1K/2K/4K | — | 1 고정 | 0~14 | |
 | gemini-3.1-flash-image | 14종 | 512/1K/2K/4K | — | 1 고정 | 0~14 | |
 | gemini-3.1-flash-lite | 14종 | 1K | — | 1 고정 | 0~14 | |
@@ -56,9 +54,9 @@ ImageModelDefinition = {
 
 | 파라미터 | 값 |
 |---------|-----|
-| aspect_ratio | gpt-image-2와 동일(1:1 3:2 2:3 4:3 3:4 16:9 9:16 21:9 +auto) |
+| aspect_ratio | 8종(1:1 3:2 2:3 4:3 3:4 16:9 9:16 21:9) +auto |
 | quality | auto/low/medium/high/**xhigh**/**max** |
-| background | auto/**transparent**/opaque — **2.5만 transparent 지원** |
+| background | auto/**transparent**/opaque |
 | n | 1~10 |
 | input_references | 0~16 |
 | resolution | 없음 |
@@ -75,9 +73,9 @@ ImageModelDefinition = {
 
 ### pending — 등재 대기 모델
 
-`availability: 'pending'`은 **모델은 존재하지만 OpenRouter에 아직 등재되지 않은** 상태다(현재 카탈로그에는 없음 — 10종 모두 등재돼 `available`이다). 정의만 넣어 두고 `getAvailableImageModels()`가 걸러 UI에서 감춘다. 등재되는 날 값 하나를 `available`로 바꾸면 드롭다운·비율·품질이 전부 따라온다.
+`availability: 'pending'`은 **모델은 존재하지만 OpenRouter에 아직 등재되지 않은** 상태다(현재 카탈로그에는 없음 — 9종 모두 등재돼 `available`이다). 정의만 넣어 두고 `getAvailableImageModels()`가 걸러 UI에서 감춘다. 등재되는 날 값 하나를 `available`로 바꾸면 드롭다운·비율·품질이 전부 따라온다.
 
-> **`retired` 상태는 없다(롤백됨).** 2026-09-12에 `openai/gpt-image-2`를 gpt-image-2.5로 대체하려고 `retired`·`RETIRED_MODEL_SUCCESSOR`·`normalizeImageModelId`의 자동 승격 로직을 잠깐 도입했으나, 같은 날 타일맵 변형 세트를 실제로 뽑아 비교한 결과 2.5가 재질 스케일·변형 랜덤성 양쪽에서 퇴보하는 것이 확인돼 전부 되돌렸다. `ModelAvailability`는 다시 `'available'|'pending'` 두 값뿐이고, 저장된 모델은 항상 그대로 유지된다(예외 없음). 근거는 `tilemap/overview.md`의 "고정값" 절 참조.
+> **모델을 뺄 때**는 `IMAGE_MODELS`에서 지우고 `LEGACY_MODEL_ID_MAP`에 후속을 적는다. 저장된 세션과 MCP 호출이 함께 이어진다. 2026-12-24에 `openai/gpt-image-2`를 이렇게 `gpt-image-2.6-sunburst`로 옮겼다(OpenAI 종료 예정일 2027-02-10, 공식 대체 모델은 2.6 선버스트·플레어).
 
 새 모델이 OpenRouter에 등재되면 **반드시 실측 후 값을 맞추고** 열 것 — OpenRouter는 파라미터를 자체 정규화하므로 원 제공사 문서와 다를 수 있다:
 
@@ -85,20 +83,20 @@ ImageModelDefinition = {
 curl -s https://openrouter.ai/api/v1/images/models | jq '.data[] | select(.id|test("2.5"))'
 ```
 
-### 마스크·인페인팅은 없다
+### 마스크는 OpenAI 직접 키에서만 된다
 
-OpenRouter Image API에는 **mask 필드가 없고 `/api/v1/images/edits` 엔드포인트 자체가 존재하지 않는다**(2026-09-09 확인). 어떤 모델도 인페인팅을 못 한다. gpt-image-2.5 선버스트가 OpenAI 직접 API에서 인페인팅을 지원하지만 그건 OpenRouter 경로로 오지 않는다. 부분 편집을 어떻게 우회하는지는 [chat/annotation.md](../chat/annotation.md) 참고.
+OpenRouter Image API에는 mask 필드도 `/images/edits` 엔드포인트도 없다(2026-09-09 확인). OpenAI 직접 키가 있으면 `directProviders.ts`가 `/v1/images/edits`에 `mask`·`size`를 함께 보낸다. 호출부는 `usesOpenAIDirect(model)`이 참일 때만 이 둘을 넘긴다. 상세는 [chat/annotation.md](../chat/annotation.md).
 
 seed·temperature·topK·topP도 이 모델들의 `supported_parameters`에 없어 전달하지 않는다.
 
 ### 기타
 
 - `getAvailableImageModels()`: 통합 키 하나로 전 모델 사용 가능 — provider 필터는 없고 `IMAGE_MODELS.filter(availability === 'available')`만 남긴다(`pending`만 걸러짐, 현재 카탈로그엔 없음).
-- `normalizeImageModelId(id)`: 레거시 ID(`gemini-3-pro-image-preview`·`google/…-preview` 등) → 현재 정식 슬러그. MCP `resolveModel`은 폴백 없는 `resolveLegacyModelId`를 쓴다. 카탈로그에 있는 ID(`pending` 포함)는 그대로 통과시킨다 — 승격 로직은 없다.
+- `normalizeImageModelId(id)`: 레거시 ID(`gemini-3-pro-image-preview`·`google/…-preview` 등) → 현재 정식 슬러그. MCP `resolveModel`은 폴백 없는 `resolveLegacyModelId`를 쓴다. 카탈로그에 있는 ID(`pending` 포함)는 그대로 통과시킨다.
 - `supportsTransparentBackground(modelId)`: `getImageModelDefinition(modelId).supports.transparentBackground`의 얇은 래퍼.
 - `normalizeImageQuality(modelId, quality)`: 모델이 지원하지 않는 품질 티어가 저장돼 있으면 `medium`(없으면 첫 값)으로 되돌린다. 적용처: `useImageGenerator`(요청 직전)·`useChatSession`(설정 갱신)·`useChatImageGeneration`(요청 직전)·`ConceptPanel`(히스토리 복원).
-- `DEFAULT_IMAGE_MODEL = 'openai/gpt-image-2'` — 나노바나나 프로 → 덕테이프(gpt-image-2, v0.8.0) 순으로 바뀌었다. 2026-09-12에 잠깐 2.5 선버스트로 옮겼다가 같은 날 되돌렸다(아래 참조). 이 상수 하나가 생성·대화형·컨셉 새 세션의 초기값과 `normalizeImageModelId`의 폴백을 함께 정한다. 기존 세션은 저장된 모델을 그대로 유지한다.
-- `TILEMAP_FIXED_IMAGE_MODEL = 'openai/gpt-image-2'` — 2026-09-12에 2.5 선버스트로 올렸다가 같은 날 되돌렸다. 타일맵 변형 세트를 실제로 뽑아보니 재질 스케일 붕괴·변형 랜덤성 붕괴가 확인됐다 — 상세 근거는 `tilemap/overview.md`의 "고정값" 절 및 `imageModels.ts`의 해당 주석 참조.
+- `DEFAULT_IMAGE_MODEL = 'openai/gpt-image-2.6-sunburst'` — 생성·대화형·컨셉 새 세션의 초기값과 `normalizeImageModelId`의 폴백을 함께 정한다. 기존 세션은 저장된 모델을 유지하고, 목록에서 빠진 모델만 후속으로 옮긴다.
+- `TILEMAP_FIXED_IMAGE_MODEL = 'openai/gpt-image-2.6-sunburst'` — 바꿀 때 확인할 항목은 `tilemap/overview.md`의 "고정값" 절 참조.
 - 모델을 바꿔 지원하지 않는 값이 남으면 **비율·크기·품질·투명 배경 모두 자동 보정**된다(`ImageGeneratorPanel`·`ChatPanel` effect). 품질 보정은 첫 값(low)이 아니라 `medium`으로 떨어뜨린다 — 첫 값으로 가면 품질이 조용히 낮아진다. 투명 배경은 모델이 미지원이면 꺼진다.
 
 ## 통합 생성 (useImageGenerator)
@@ -118,7 +116,7 @@ seed·temperature·topK·topP도 이 모델들의 `supported_parameters`에 없�
 - **프롬프트 치환**(`sessionPrompts.ts`): `applyTransparentBackground`가 완성된 프롬프트에서 정규식(`BACKGROUND:\s*Pure white background...`)으로 순백 배경 지시 줄만 찾아 "Fully transparent background (alpha channel)..." 지시로 치환한다. 장면을 서술하는 다른 `BACKGROUND:` 줄(배경 세션 등)은 `Pure white background`로 시작하지 않아 걸리지 않는다.
 - **API 요청**: `background: 'transparent'` 전송(위 요청 필드 참조).
 - **응답 처리**: `convertBase64ToJpeg`를 건너뛰고 원본 PNG를 그대로 전달(위 응답 파싱 참조).
-- **예전 우회책은 여전히 dead code다.** `ImageGeneratorPanel`의 `removeWhiteBackground` 함수와 `TRANSPARENT_BACKGROUND_SESSION_TYPES = []`(항상 빈 배열)는 이 기능이 생기기 전부터 비활성 상태였고, 네이티브 경로가 생긴 뒤에도 그대로 남아 있다 — 삭제되지 않았을 뿐 신규 기능과는 무관하다.
+- 투명 배경을 지원하지 않는 모델은 후처리 모달에서 배경을 제거한다 → [post-process.md](./post-process.md).
 
 ### OpenRouter 전환으로 제거된 기능
 
@@ -126,7 +124,7 @@ seed·temperature·topK·topP도 이 모델들의 `supported_parameters`에 없�
 |-----------|------|
 | Seed / Temperature / Top-K / Top-P 고급 설정 | Image API 미지원 — UI·상태·히스토리 저장 모두 제거 |
 | referenceStrength | 원래 미전달 dead 값 — 완전 제거 |
-| OpenAI `/v1/images/edits` 마스크 편집(`editWithMask`) | OpenRouter 미지원(엔드포인트 자체가 없음) + 호출부 없던 dead code. 2026-09-09 재확인 — 여전히 없다 |
+| 옛 `editWithMask` | 호출부 없던 dead code라 제거. 지금은 `partialEditService`가 직접 키 경로에서 마스크를 쓴다 |
 | Gemini 모델 가용성 GET 체크·`listGeminiModels()` 콘솔 유틸 | generativelanguage 전용 (`src/utils/checkGeminiModels.ts` 삭제) |
 | 극단 비율 1:3 / 3:1 | OpenRouter 비율 enum 미지원 (단 flash 계열은 1:4·1:8·4:1·8:1을 지원한다 — 노출하지 않기로 한 것뿐) |
 | `thought_signature` 멀티턴 (채팅) | Image API 미지원 → `wiki/chat/overview.md` 참고 |

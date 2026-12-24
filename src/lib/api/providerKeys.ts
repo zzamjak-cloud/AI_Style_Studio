@@ -23,16 +23,23 @@ export const DEFAULT_CODEX_MODEL = 'gpt-6-luna';
 
 /** 텍스트 대체용으로 고를 수 있는 Claude 모델 (직접 API ID) */
 export const CLAUDE_TEXT_MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', description: '최고 품질 · 고비용' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', description: '균형형' },
+  { id: 'claude-opus-5-6', label: 'Claude Opus 5.6', description: '최고 품질 · 고비용' },
+  { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6', description: '균형형' },
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', description: '빠르고 저렴' },
 ] as const;
 
 export const DEFAULT_CLAUDE_TEXT_MODEL = CLAUDE_TEXT_MODELS[0].id;
 
-/** 저장값이 목록에 없으면(빈 값·구버전) 기본 모델로 */
+/** 목록에서 빠진 모델 → 같은 등급의 후속. 기본값으로 떨어뜨리면 Sonnet 사용자가 더 비싼 Opus 로 바뀐다 */
+const CLAUDE_TEXT_MODEL_SUCCESSOR: Record<string, string> = {
+  'claude-opus-5-5': 'claude-opus-5-6',
+  'claude-sonnet-5-5': 'claude-sonnet-5-6',
+};
+
+/** 저장값이 목록에 없으면(빈 값·구버전) 후속 모델이나 기본 모델로 */
 export function normalizeClaudeTextModel(model: string | undefined): string {
-  const clean = (model ?? '').trim();
+  const stored = (model ?? '').trim();
+  const clean = CLAUDE_TEXT_MODEL_SUCCESSOR[stored] ?? stored;
   return CLAUDE_TEXT_MODELS.some((m) => m.id === clean) ? clean : DEFAULT_CLAUDE_TEXT_MODEL;
 }
 
@@ -113,7 +120,7 @@ export function providerOfModel(model: string): KeyedProvider | null {
 
 /**
  * OpenRouter 슬러그 → 제공사 직접 API 모델 ID.
- * Anthropic 은 표기가 달라(`claude-opus-5.5` ↔ `claude-opus-5-5`) 접두사 제거만으로는 안 된다.
+ * Anthropic 은 표기가 달라(`claude-opus-5.6` ↔ `claude-opus-5-6`) 접두사 제거만으로는 안 된다.
  */
 export function toDirectModelId(model: string): string {
   const slash = model.indexOf('/');
